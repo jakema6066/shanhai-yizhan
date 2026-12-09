@@ -1,0 +1,3224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>山海驿站：最后一封信 — 第一章</title>
+  <style>
+    :root {
+      --jade: #3ca38f;
+      --jade-deep: #153c42;
+      --azurite: #1e4d6b;
+      --gold: #e6be6a;
+      --amber: #ffae42;
+      --ink: #0a1419;
+      --paper: #f3ead3;
+      --crimson: #c9463d;
+      --storm: #6d4aff;
+      --sr: #c47cff;
+      --ssr: #ffd369;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #081318;
+      color: var(--paper);
+      font-family: "Noto Serif SC", "Songti SC", "STSong", "PingFang SC", "Microsoft YaHei", serif;
+    }
+
+    #canvas-wrap {
+      position: fixed; inset: 0; z-index: 0;
+    }
+    #canvas-wrap canvas { display: block; width: 100%; height: 100%; }
+
+    /* Vignette & atmospheric grain */
+    #vignette {
+      position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      background: radial-gradient(circle at 50% 45%, transparent 58%, rgba(14, 34, 40, 0.28) 100%);
+    }
+
+    /* Danmaku Layer */
+    #danmaku-layer {
+      position: fixed; inset: 0; z-index: 12; pointer-events: none; overflow: hidden;
+    }
+    .danmaku-item {
+      position: absolute;
+      white-space: nowrap;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 16px;
+      font-weight: 600;
+      color: rgba(255, 252, 244, 0.96);
+      background: rgba(10, 26, 34, 0.38);
+      border: 1px solid rgba(255, 240, 200, 0.16);
+      backdrop-filter: blur(2px);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.95);
+      padding: 3px 12px;
+      border-radius: 999px;
+      will-change: transform;
+      letter-spacing: 0.5px;
+    }
+    .danmaku-item.gold {
+      color: #ffe899;
+      font-size: 18px;
+      background: rgba(38, 24, 6, 0.48);
+      border-color: rgba(255, 214, 112, 0.42);
+      text-shadow: 0 0 12px rgba(255, 196, 70, 0.9), 0 2px 6px #000;
+    }
+    .danmaku-item.storm {
+      color: #e0ccff;
+      background: rgba(28, 14, 52, 0.48);
+      border-color: rgba(176, 130, 255, 0.35);
+      text-shadow: 0 0 10px rgba(130, 80, 255, 0.85), 0 2px 6px #000;
+    }
+    .danmaku-item.jade {
+      color: #a6ffec;
+      background: rgba(8, 36, 36, 0.44);
+      border-color: rgba(120, 240, 215, 0.3);
+      text-shadow: 0 0 8px rgba(60, 190, 160, 0.8), 0 2px 6px #000;
+    }
+
+    /* Screen Overlay Base */
+    .screen {
+      position: fixed; inset: 0; z-index: 20;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.55s ease;
+    }
+    .screen.active { opacity: 1; pointer-events: auto; }
+
+    /* Buttons */
+    .btn {
+      cursor: pointer;
+      border: 1px solid rgba(230, 190, 106, 0.65);
+      background: linear-gradient(180deg, rgba(22, 54, 60, 0.9), rgba(10, 26, 32, 0.95));
+      color: var(--paper);
+      font-family: inherit;
+      font-size: 16px;
+      letter-spacing: 2px;
+      padding: 12px 30px;
+      border-radius: 4px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset 0 0 14px rgba(230, 190, 106, 0.14);
+      transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .btn:hover {
+      transform: translateY(-2px);
+      border-color: #ffe299;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), 0 0 18px rgba(230, 190, 106, 0.35);
+    }
+    .btn:active { transform: translateY(0); }
+    .btn-primary {
+      background: linear-gradient(135deg, #b37a2b, #e0ad52 55%, #b37a2b);
+      color: #160f06;
+      font-weight: 700;
+      border-color: #ffe8a8;
+    }
+    .btn-small {
+      padding: 7px 14px; font-size: 13px; letter-spacing: 1px;
+    }
+
+    /* Title Screen */
+    #screen-title {
+      background: linear-gradient(180deg, rgba(10, 28, 36, 0.16) 0%, rgba(10, 26, 34, 0.44) 68%, rgba(8, 18, 24, 0.78) 100%);
+      text-align: center;
+      padding: 24px;
+    }
+    .title-seal {
+      display: inline-block;
+      border: 1px solid rgba(230, 190, 106, 0.6);
+      color: var(--gold);
+      font-size: 12px;
+      letter-spacing: 4px;
+      padding: 4px 14px;
+      margin-bottom: 18px;
+      background: rgba(10, 24, 30, 0.65);
+    }
+    .game-title {
+      font-size: clamp(34px, 6vw, 64px);
+      font-weight: 700;
+      letter-spacing: 8px;
+      background: linear-gradient(180deg, #fff8e3 0%, #ebd08c 55%, #b9893d 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.85));
+      margin-bottom: 8px;
+    }
+    .game-subtitle {
+      font-size: clamp(16px, 2.4vw, 22px);
+      letter-spacing: 6px;
+      color: #b7e2d8;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+      margin-bottom: 24px;
+    }
+    .title-lore {
+      max-width: 600px;
+      font-size: 14px;
+      line-height: 1.9;
+      color: rgba(243, 234, 211, 0.86);
+      background: rgba(8, 22, 28, 0.65);
+      border-top: 1px solid rgba(230, 190, 106, 0.3);
+      border-bottom: 1px solid rgba(230, 190, 106, 0.3);
+      padding: 14px 20px;
+      margin-bottom: 28px;
+    }
+    .title-actions { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-bottom: 22px; }
+    .title-controls-hint {
+      font-size: 12px;
+      color: rgba(196, 226, 220, 0.78);
+      letter-spacing: 1px;
+    }
+    .save-badge {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--gold);
+      opacity: 0.9;
+    }
+
+    /* Chapter Calligraphy Screen */
+    #screen-chapter {
+      background: radial-gradient(circle at 50% 45%, rgba(16, 44, 52, 0.92), rgba(5, 11, 15, 0.98));
+      text-align: center;
+      padding: 32px;
+    }
+    .chapter-num {
+      font-size: 18px;
+      letter-spacing: 10px;
+      color: var(--gold);
+      margin-bottom: 20px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.8s ease;
+    }
+    .chapter-title-brush {
+      font-size: clamp(28px, 5vw, 52px);
+      letter-spacing: 8px;
+      color: #fff6df;
+      text-shadow: 0 0 30px rgba(255, 185, 76, 0.45), 0 6px 20px #000;
+      margin-bottom: 24px;
+      opacity: 0;
+      transform: scale(0.96);
+      transition: all 1.1s ease 0.25s;
+    }
+    .chapter-sub {
+      font-size: 14px;
+      letter-spacing: 3px;
+      color: #9ad8cb;
+      opacity: 0;
+      transition: opacity 1s ease 0.75s;
+    }
+    #screen-chapter.active .chapter-num,
+    #screen-chapter.active .chapter-title-brush,
+    #screen-chapter.active .chapter-sub {
+      opacity: 1; transform: none;
+    }
+
+    /* Dialogue Overlay */
+    #screen-dialogue {
+      justify-content: flex-end;
+      padding: 24px 20px 30px;
+      background: linear-gradient(180deg, rgba(6, 15, 20, 0.1) 0%, rgba(6, 15, 20, 0.55) 65%, rgba(5, 11, 15, 0.92) 100%);
+    }
+    .dialogue-box {
+      width: min(860px, 96vw);
+      background: linear-gradient(180deg, rgba(13, 30, 38, 0.92), rgba(7, 17, 23, 0.96));
+      border: 1px solid rgba(230, 190, 106, 0.55);
+      border-radius: 6px;
+      padding: 22px 26px 18px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.75);
+      position: relative;
+      cursor: pointer;
+    }
+    .dialogue-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .speaker-tag {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(230, 190, 106, 0.16);
+      border-left: 3px solid var(--gold);
+      padding: 4px 12px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--gold);
+      letter-spacing: 2px;
+    }
+    .speaker-faction {
+      font-size: 11px;
+      color: #9ad8cb;
+      letter-spacing: 1px;
+      font-weight: 400;
+    }
+    .dialogue-text {
+      font-size: clamp(15px, 2vw, 18px);
+      line-height: 1.85;
+      color: #f7efe0;
+      min-height: 68px;
+    }
+    .dialogue-footer {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 12px;
+      font-size: 12px;
+      color: rgba(230, 190, 106, 0.75);
+    }
+    .dialogue-skip {
+      background: transparent; border: 1px solid rgba(255,255,255,0.25);
+      color: rgba(255,255,255,0.75); padding: 4px 10px; border-radius: 3px;
+      cursor: pointer; font-size: 12px;
+    }
+    .dialogue-skip:hover { border-color: var(--gold); color: var(--gold); }
+
+    /* Slap Choices */
+    .choice-list {
+      width: min(860px, 96vw);
+      display: flex; flex-direction: column; gap: 10px;
+      margin-bottom: 14px;
+    }
+    .choice-btn {
+      text-align: left;
+      padding: 14px 18px;
+      background: linear-gradient(90deg, rgba(24, 52, 60, 0.94), rgba(12, 26, 33, 0.94));
+      border: 1px solid rgba(230, 190, 106, 0.55);
+      border-radius: 5px;
+      color: #fff6e2;
+      font-family: inherit;
+      font-size: 15px;
+      line-height: 1.5;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .choice-btn:hover {
+      transform: translateX(6px);
+      border-color: #ffe08a;
+      background: linear-gradient(90deg, rgba(64, 48, 22, 0.95), rgba(20, 42, 48, 0.95));
+      box-shadow: 0 0 20px rgba(230, 190, 106, 0.35);
+    }
+    .choice-tag {
+      display: inline-block; font-size: 11px; padding: 2px 7px; margin-right: 8px;
+      border-radius: 3px; background: rgba(230, 190, 106, 0.2); color: var(--gold);
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed; inset: 0; z-index: 10; pointer-events: none;
+      opacity: 0; transition: opacity 0.4s ease;
+    }
+    #hud.active { opacity: 1; }
+    .hud-top {
+      position: absolute; top: 14px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+      flex-wrap: wrap;
+    }
+    .hud-panel {
+      background: rgba(9, 23, 30, 0.78);
+      border: 1px solid rgba(230, 190, 106, 0.42);
+      border-radius: 6px;
+      padding: 10px 14px;
+      backdrop-filter: blur(4px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+    .oil-row { display: flex; align-items: center; gap: 10px; }
+    .lantern-icon {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: radial-gradient(circle, #fff3c2 15%, #ffae42 58%, #9b4810 100%);
+      box-shadow: 0 0 14px rgba(255, 174, 66, 0.85);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; color: #3a1900; font-weight: 700;
+      flex-shrink: 0;
+    }
+    .lantern-icon.low {
+      animation: lanternPulse 0.6s infinite alternate;
+      background: radial-gradient(circle, #ffd5c2 15%, #e5493a 60%, #63110d 100%);
+      box-shadow: 0 0 18px rgba(229, 73, 58, 0.95);
+    }
+    @keyframes lanternPulse { from { transform: scale(0.92); opacity: 0.7; } to { transform: scale(1.1); opacity: 1; } }
+
+    .bar-wrap { width: 170px; height: 10px; background: rgba(255, 255, 255, 0.12); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+    .bar-fill { height: 100%; width: 100%; border-radius: 99px; transition: width 0.12s linear; }
+    #oil-fill { background: linear-gradient(90deg, #e25f32, #ffbe4f, #fff1a6); }
+    #boost-fill { background: linear-gradient(90deg, #279488, #7cf5dc); }
+    .hud-label { font-size: 12px; color: #cfe6e0; display: flex; justify-content: space-between; }
+    .hud-stats-row { display: flex; gap: 16px; margin-top: 8px; font-size: 13px; color: var(--gold); }
+
+    /* Progress bar center */
+    .hud-progress {
+      min-width: min(320px, 46vw);
+      text-align: center;
+    }
+    .progress-track {
+      position: relative; height: 8px; background: rgba(255,255,255,0.14);
+      border-radius: 99px; margin-top: 6px; overflow: visible;
+    }
+    .progress-fill {
+      height: 100%; width: 0%; border-radius: 99px;
+      background: linear-gradient(90deg, #3ca38f, #e6be6a);
+    }
+    .progress-marker {
+      position: absolute; top: -5px; left: 0%;
+      width: 16px; height: 16px; margin-left: -8px;
+      border-radius: 50%; background: #ffe49c;
+      box-shadow: 0 0 10px #ffae42;
+    }
+
+    .hud-controls { display: flex; gap: 8px; pointer-events: auto; }
+    .hud-btn {
+      cursor: pointer;
+      background: rgba(10, 26, 33, 0.84);
+      border: 1px solid rgba(230, 190, 106, 0.45);
+      color: var(--paper);
+      font-family: inherit;
+      font-size: 12px;
+      padding: 7px 11px;
+      border-radius: 4px;
+    }
+    .hud-btn:hover { border-color: #ffe299; color: #ffe299; }
+
+    /* Speedometer bottom-right */
+    .hud-speed {
+      position: absolute; bottom: 20px; right: 20px;
+      text-align: right;
+    }
+    .speed-val { font-size: 30px; font-weight: 700; color: #ffe59e; line-height: 1; }
+    .speed-unit { font-size: 11px; color: #9ad8cb; letter-spacing: 2px; }
+    .state-badge {
+      margin-top: 4px; font-size: 12px; color: #7cf5dc; min-height: 16px;
+    }
+
+    /* Floating toast feedback */
+    #race-toast {
+      position: fixed; top: 22%; left: 50%; transform: translateX(-50%);
+      z-index: 14; pointer-events: none;
+      font-size: 20px; font-weight: 700; letter-spacing: 2px;
+      color: #ffe494; text-shadow: 0 0 16px rgba(255, 174, 66, 0.9), 0 3px 8px #000;
+      opacity: 0; transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #race-toast.show { opacity: 1; transform: translate(-50%, -10px); }
+
+    /* Mobile Touch Controls */
+    #touch-controls {
+      position: fixed; bottom: 18px; left: 16px; right: 16px;
+      z-index: 15; pointer-events: none;
+      display: none; justify-content: space-between; align-items: flex-end;
+    }
+    #touch-controls.visible { display: flex; }
+    .touch-group { display: flex; gap: 10px; pointer-events: auto; }
+    .touch-btn {
+      width: 58px; height: 58px; border-radius: 50%;
+      background: rgba(12, 32, 40, 0.72);
+      border: 1.5px solid rgba(230, 190, 106, 0.65);
+      color: var(--paper); font-size: 14px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      touch-action: none;
+    }
+    .touch-btn:active { background: rgba(230, 190, 106, 0.35); transform: scale(0.94); }
+
+    @media (hover: none) and (pointer: coarse) {
+      #touch-controls.race-active { display: flex; }
+      .hud-speed { bottom: 92px; }
+    }
+
+    /* Gacha Screen */
+    #screen-gacha {
+      background: radial-gradient(circle at 50% 45%, rgba(28, 36, 62, 0.92), rgba(6, 10, 16, 0.98));
+      padding: 20px; text-align: center;
+    }
+    .gacha-stage {
+      width: min(560px, 94vw);
+      background: rgba(11, 23, 32, 0.9);
+      border: 1px solid rgba(230, 190, 106, 0.6);
+      border-radius: 10px;
+      padding: 26px 22px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+      position: relative;
+      overflow: hidden;
+    }
+    .egg-visual {
+      width: 140px; height: 175px; margin: 16px auto 18px;
+      border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%;
+      background: radial-gradient(circle at 35% 30%, #fff4d1, #b38945 45%, #2a3e4d 85%, #111b24 100%);
+      border: 2px solid rgba(255, 217, 128, 0.7);
+      box-shadow: 0 0 36px rgba(255, 195, 77, 0.45), inset 0 0 24px rgba(109, 74, 255, 0.4);
+      position: relative;
+      transition: transform 0.25s ease, box-shadow 0.4s ease;
+    }
+    .egg-visual.shaking { animation: eggShake 0.14s infinite; }
+    .egg-visual.ssr-glow {
+      box-shadow: 0 0 80px rgba(255, 211, 105, 0.98), 0 0 140px rgba(255, 160, 40, 0.7);
+      transform: scale(1.08);
+    }
+    .egg-visual.sr-glow {
+      box-shadow: 0 0 70px rgba(196, 124, 255, 0.95);
+      transform: scale(1.06);
+    }
+    @keyframes eggShake {
+      0% { transform: rotate(-5deg) scale(1.02); }
+      50% { transform: rotate(5deg) scale(1.05); }
+      100% { transform: rotate(-4deg) scale(1.02); }
+    }
+    .gacha-result {
+      display: none;
+      margin: 12px auto 18px;
+      padding: 18px;
+      border-radius: 8px;
+      background: rgba(18, 34, 44, 0.9);
+      border: 1px solid var(--gold);
+    }
+    .gacha-result.show { display: block; animation: cardPop 0.45s ease; }
+    @keyframes cardPop { from { opacity: 0; transform: scale(0.86); } to { opacity: 1; transform: scale(1); } }
+    .rarity-badge {
+      display: inline-block; padding: 3px 12px; border-radius: 4px;
+      font-weight: 800; letter-spacing: 2px; font-size: 13px; margin-bottom: 8px;
+    }
+    .rarity-SSR { background: linear-gradient(135deg, #ffdf7e, #e5931c); color: #241200; box-shadow: 0 0 18px rgba(255, 200, 70, 0.8); }
+    .rarity-SR { background: linear-gradient(135deg, #d79eff, #7a3dc9); color: #fff; box-shadow: 0 0 14px rgba(180, 100, 255, 0.7); }
+    .rarity-N { background: linear-gradient(135deg, #a7c4c2, #527375); color: #09171a; }
+
+    /* Settlement Envelope Card */
+    #screen-settlement {
+      background: radial-gradient(circle at 50% 45%, rgba(16, 40, 46, 0.9), rgba(5, 11, 15, 0.97));
+      padding: 20px;
+    }
+    .envelope-card {
+      width: min(560px, 94vw);
+      background: linear-gradient(180deg, #f6eed9 0%, #e7d8b5 100%);
+      color: #241c13;
+      border: 2px solid #b58c47;
+      border-radius: 6px;
+      padding: 26px 28px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.8);
+      position: relative;
+    }
+    .wax-seal {
+      position: absolute; top: 18px; right: 22px;
+      width: 58px; height: 58px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #e45d4c, #99221b 75%);
+      color: #ffe8b8; font-weight: 800; font-size: 26px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 0 8px rgba(255,255,255,0.25);
+      border: 2px solid rgba(255, 226, 168, 0.45);
+    }
+    .settlement-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px;
+      margin: 18px 0; padding: 14px 0;
+      border-top: 1px dashed rgba(90, 62, 26, 0.35);
+      border-bottom: 1px dashed rgba(90, 62, 26, 0.35);
+      font-size: 14px;
+    }
+    .settlement-stat strong { display: block; font-size: 19px; color: #7a3e10; margin-top: 2px; }
+
+    /* Cliffhanger Black Screen */
+    #screen-cliffhanger {
+      background: #020406;
+      text-align: center;
+      padding: 32px;
+    }
+    .ember-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: #ffbe55;
+      box-shadow: 0 0 28px 10px rgba(255, 166, 48, 0.65);
+      margin-bottom: 28px;
+      animation: emberBreath 2s infinite ease-in-out;
+    }
+    @keyframes emberBreath { 0%, 100% { transform: scale(0.85); opacity: 0.65; } 50% { transform: scale(1.25); opacity: 1; } }
+    .cliff-lines {
+      max-width: 620px; font-size: 16px; line-height: 2.1; color: rgba(235, 226, 208, 0.85);
+      margin-bottom: 28px;
+    }
+    .cliff-main {
+      font-size: clamp(26px, 4.8vw, 44px);
+      letter-spacing: 6px;
+      color: #ffe4a0;
+      text-shadow: 0 0 28px rgba(255, 174, 66, 0.55);
+      margin-bottom: 36px;
+    }
+
+    /* Pause & Fail Modals */
+    #screen-pause, #screen-fail {
+      background: rgba(4, 11, 15, 0.82);
+      backdrop-filter: blur(5px);
+      text-align: center;
+    }
+    .modal-card {
+      width: min(400px, 90vw);
+      background: rgba(12, 28, 36, 0.95);
+      border: 1px solid rgba(230, 190, 106, 0.6);
+      border-radius: 8px;
+      padding: 28px 24px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="vignette"></div>
+  <div id="danmaku-layer"></div>
+  <div id="race-toast"></div>
+
+  <!-- HUD (active during 3D riding race) -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-panel">
+        <div class="oil-row">
+          <div id="lantern-icon" class="lantern-icon">灯</div>
+          <div>
+            <div class="hud-label"><span>驿灯油量</span><span id="oil-text">100%</span></div>
+            <div class="bar-wrap"><div id="oil-fill" class="bar-fill"></div></div>
+            <div class="hud-label" style="margin-top:6px;"><span>驭风疾驰 (Shift)</span><span id="boost-text">100%</span></div>
+            <div class="bar-wrap"><div id="boost-fill" class="bar-fill"></div></div>
+          </div>
+        </div>
+        <div class="hud-stats-row">
+          <span>信力：<strong id="xinli-val">0</strong></span>
+          <span>宝箱：<strong id="chest-val">0</strong></span>
+          <span>爽度：<strong id="shuang-val">0</strong></span>
+        </div>
+      </div>
+
+      <div class="hud-panel hud-progress">
+        <div class="hud-label"><span>青丘驿道</span><span id="dist-text">距青云宗山门 2400 丈</span></div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+          <div id="progress-marker" class="progress-marker"></div>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <button id="btn-hud-danmaku" class="hud-btn">弹幕：开</button>
+        <button id="btn-hud-sound" class="hud-btn">音效：开</button>
+        <button id="btn-hud-touch" class="hud-btn">触控</button>
+        <button id="btn-hud-pause" class="hud-btn">暂停 (P)</button>
+      </div>
+    </div>
+
+    <div class="hud-panel hud-speed">
+      <div id="speed-val" class="speed-val">0</div>
+      <div class="speed-unit">里 / 时辰</div>
+      <div id="state-badge" class="state-badge">稳健疾行</div>
+    </div>
+  </div>
+
+  <!-- Mobile Touch Controls -->
+  <div id="touch-controls">
+    <div class="touch-group">
+      <button id="touch-left" class="touch-btn">左</button>
+      <button id="touch-right" class="touch-btn">右</button>
+    </div>
+    <div class="touch-group">
+      <button id="touch-boost" class="touch-btn">疾驰</button>
+      <button id="touch-jump" class="touch-btn">跃/翔</button>
+    </div>
+  </div>
+
+  <!-- 1. Title Screen -->
+  <section id="screen-title" class="screen active">
+    <div class="title-seal">YCMA 可玩网文原型 · 第一章</div>
+    <h1 class="game-title">山海驿站</h1>
+    <div class="game-subtitle">最 后 一 封 信</div>
+    <p class="title-lore">
+      九道风暴墙撕裂山海，宗门联盟、风暴教、异兽诸王三方暗涌。<br />
+      被青云宗逐出山门那夜，沈驿拾起失踪师父遗留的驿灯——<br />
+      百封孤信是归墟海眼的坐标残片，而最后一封信，竟写着他自己的名字。
+    </p>
+    <div class="title-actions">
+      <button id="btn-start" class="btn btn-primary">踏入第一章 · 启程送信</button>
+      <button id="btn-title-danmaku" class="btn btn-small">弹幕：开</button>
+      <button id="btn-title-sound" class="btn btn-small">音效：开</button>
+    </div>
+    <div class="title-controls-hint">
+      操作：WASD / 方向键 驭兽转向 · 空格 跳跃 / 长按滑翔 · Shift 疾驰加速 · P 暂停 · B 开关弹幕
+    </div>
+    <div id="save-badge" class="save-badge"></div>
+  </section>
+
+  <!-- 2. Chapter Calligraphy Title -->
+  <section id="screen-chapter" class="screen">
+    <div class="chapter-num">第 一 章</div>
+    <div class="chapter-title-brush">被赶出宗门那天，我捡到一盏灯</div>
+    <div class="chapter-sub">山海裂隙 · 青丘古道 → 青云宗山门</div>
+  </section>
+
+  <!-- 3. Dialogue & Slap Choice Overlay -->
+  <section id="screen-dialogue" class="screen">
+    <div id="choice-list" class="choice-list" style="display:none;"></div>
+    <div id="dialogue-box" class="dialogue-box">
+      <div class="dialogue-header">
+        <div class="speaker-tag">
+          <span id="speaker-name">沈驿</span>
+          <span id="speaker-faction" class="speaker-faction"></span>
+        </div>
+        <button id="btn-dialogue-skip" class="dialogue-skip">跳过本段</button>
+      </div>
+      <div id="dialogue-text" class="dialogue-text"></div>
+      <div class="dialogue-footer">
+        <span id="dialogue-progress">1 / 8</span>
+        <span>点击文本框 / 按空格继续 ▸</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Gacha Egg Draw Screen -->
+  <section id="screen-gacha" class="screen">
+    <div class="gacha-stage">
+      <div class="title-seal" style="margin-bottom:8px;">驿灯签到 · 上古异兽蛋</div>
+      <h2 style="font-size:24px; letter-spacing:4px; color:#ffe6a3;">异兽孵化祭坛</h2>
+      <p style="font-size:13px; color:#a9d8ce; margin-top:6px;">
+        当前信力：<strong id="gacha-xinli" style="color:#ffd369;">0</strong> &nbsp;|&nbsp; 卡池：N 驳兽 · SR 九尾狐 · SSR 鲲鹏
+      </p>
+      <div id="egg-visual" class="egg-visual"></div>
+      <div id="gacha-result" class="gacha-result">
+        <div id="gacha-rarity" class="rarity-badge rarity-SSR">SSR · 绝世异兽</div>
+        <h3 id="gacha-beast-name" style="font-size:22px; color:#fff5d6; margin-bottom:6px;">鲲鹏·团子</h3>
+        <p id="gacha-beast-desc" style="font-size:14px; line-height:1.7; color:#d8eae5;"></p>
+      </div>
+      <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+        <button id="btn-draw-egg" class="btn btn-primary">注入信力 · 孵化异兽蛋</button>
+        <button id="btn-draw-more" class="btn btn-small" style="display:none;">再抽一次 (100信力)</button>
+        <button id="btn-to-settlement" class="btn" style="display:none;">前往本章结算 ▸</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Envelope Settlement Card -->
+  <section id="screen-settlement" class="screen">
+    <div class="envelope-card">
+      <div id="settle-rank" class="wax-seal">S</div>
+      <div style="font-size:12px; letter-spacing:3px; color:#7c5b2f;">山海驿站 · 第一封信回执</div>
+      <h2 style="font-size:26px; letter-spacing:4px; color:#2b1b0e; margin-top:4px;">青云宗山门 · 签收完成</h2>
+      <div class="settlement-grid">
+        <div class="settlement-stat">送达用时<strong id="settle-time">01:18</strong></div>
+        <div class="settlement-stat">剩余灯油<strong id="settle-oil">84%</strong></div>
+        <div class="settlement-stat">累计信力 / 宝箱<strong id="settle-xinli">320 / 2</strong></div>
+        <div class="settlement-stat">爽度评分<strong id="settle-shuang">S 级 (180)</strong></div>
+      </div>
+      <div style="font-size:14px; line-height:1.75; color:#3d2d1d; margin-bottom:20px;">
+        <strong>契约异兽：</strong><span id="settle-beasts">SSR 鲲鹏·团子</span><br />
+        <strong>驿站评语：</strong><span id="settle-comment">御风破障，当众打脸青云长老，青绿山海尽在脚下！</span>
+      </div>
+      <div style="text-align:center;">
+        <button id="btn-to-cliffhanger" class="btn btn-primary">拆开师父留下的最后一封信 ▸</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Cliffhanger Black Screen -->
+  <section id="screen-cliffhanger" class="screen">
+    <div class="ember-dot"></div>
+    <div class="cliff-lines">
+      青云长老瘫跪山门，怀中风暴教传讯玉符应声碎裂。<br />
+      驿灯骤燃，第一百封信的火漆自行融化——收件人落款，竟是沈驿自己的笔迹。<br />
+      时间闭环已启。宗门联盟、风暴教、异兽诸王三方暗局，才刚刚揭幕。
+    </div>
+    <div class="cliff-main">「师父没死，他在归墟……下章见」</div>
+    <div style="display:flex; gap:14px; flex-wrap:wrap; justify-content:center;">
+      <button id="btn-restart-all" class="btn btn-primary">重新游玩第一章</button>
+      <button id="btn-back-title" class="btn">返回主标题</button>
+    </div>
+  </section>
+
+  <!-- Pause Modal -->
+  <section id="screen-pause" class="screen">
+    <div class="modal-card">
+      <h2 style="letter-spacing:4px; color:#ffe49c;">驿路暂歇</h2>
+      <p style="font-size:13px; color:#a9d8ce;">WASD/方向键转向 · 空格跳跃/长按滑翔 · Shift疾驰</p>
+      <button id="btn-resume" class="btn btn-primary">继续送信</button>
+      <button id="btn-restart-race" class="btn">重开本段竞速</button>
+      <button id="btn-pause-title" class="btn btn-small">返回标题</button>
+    </div>
+  </section>
+
+  <!-- Lamp Out Fail Modal -->
+  <section id="screen-fail" class="screen">
+    <div class="modal-card">
+      <h2 style="letter-spacing:4px; color:#ff7f6b;">驿灯熄灭</h2>
+      <p style="font-size:14px; color:#e6d9c2; line-height:1.7;">
+        风暴吞没了驿灯微光，信件坐标在迷雾中失散。<br />
+        拾取金色灯油、善用跳跃滑翔与疾驰避开风暴墙与抢信异兽！
+      </p>
+      <button id="btn-retry-race" class="btn btn-primary">重燃驿灯 · 立即重开</button>
+      <button id="btn-fail-title" class="btn btn-small">返回标题</button>
+    </div>
+  </section>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    /* ============================================================
+       1. AUDIO ENGINE (WebAudio procedural pentatonic bells & wind)
+       ============================================================ */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.windGain = null;
+        this.windFilter = null;
+        this.pentatonic = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99];
+      }
+
+      unlock() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          this.ctx = new AC();
+          this._setupWind();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      _setupWind() {
+        const bufferSize = this.ctx.sampleRate * 2;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          data[i] = (last + 0.04 * white) / 1.04;
+          last = data[i];
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        noise.loop = true;
+
+        this.windFilter = this.ctx.createBiquadFilter();
+        this.windFilter.type = 'bandpass';
+        this.windFilter.frequency.value = 340;
+        this.windFilter.Q.value = 1.4;
+
+        this.windGain = this.ctx.createGain();
+        this.windGain.gain.value = 0;
+
+        noise.connect(this.windFilter);
+        this.windFilter.connect(this.windGain);
+        this.windGain.connect(this.ctx.destination);
+        noise.start();
+      }
+
+      setWind(intensity) {
+        if (!this.ctx || !this.windGain) return;
+        const target = this.enabled ? Math.min(0.11, intensity * 0.09) : 0;
+        this.windGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);
+        this.windFilter.frequency.setTargetAtTime(280 + intensity * 720, this.ctx.currentTime, 0.12);
+      }
+
+      playBell(freq = 523.25, duration = 0.7, vol = 0.14, type = 'sine') {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const over = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        over.type = 'triangle';
+        over.frequency.setValueAtTime(freq * 2.0, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+        osc.connect(gain);
+        over.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        over.start(now);
+        osc.stop(now + duration);
+        over.stop(now + duration);
+      }
+
+      playCollect(kind = 'oil') {
+        if (kind === 'oil') {
+          this.playBell(523.25, 0.45, 0.12);
+          setTimeout(() => this.playBell(659.25, 0.5, 0.1), 70);
+        } else if (kind === 'xinli') {
+          this.playBell(587.33, 0.4, 0.11);
+          setTimeout(() => this.playBell(783.99, 0.5, 0.11), 65);
+        } else if (kind === 'chest') {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            setTimeout(() => this.playBell(f, 0.65, 0.13), i * 75);
+          });
+        }
+      }
+
+      playJump() {
+        this.playBell(392.0, 0.3, 0.09, 'triangle');
+      }
+
+      playBoost() {
+        this.playBell(440.0, 0.35, 0.1, 'sawtooth');
+        setTimeout(() => this.playBell(659.25, 0.45, 0.1, 'triangle'), 60);
+      }
+
+      playHit() {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.32);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      }
+
+      playSlap() {
+        this.playHit();
+        [261.63, 392.0, 523.25, 783.99].forEach((f, i) => {
+          setTimeout(() => this.playBell(f, 0.9, 0.14), i * 55);
+        });
+      }
+
+      playSSR() {
+        [329.63, 392.0, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          setTimeout(() => this.playBell(f, 1.3, 0.14), i * 110);
+        });
+      }
+
+      playClick() {
+        const f = this.pentatonic[Math.floor(Math.random() * 5) + 2];
+        this.playBell(f, 0.25, 0.08);
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    /* ============================================================
+       2. DANMAKU SYSTEM (Reactive Chapter Comments)
+       ============================================================ */
+    const danmakuLayer = document.getElementById('danmaku-layer');
+    let danmakuEnabled = true;
+    let danmakuLaneCursor = 0;
+
+    function spawnDanmaku(text, style = '', startProgress = 0) {
+      if (!danmakuEnabled) return;
+      const el = document.createElement('div');
+      el.className = 'danmaku-item' + (style ? ' ' + style : '');
+      el.textContent = text;
+      const lane = (danmakuLaneCursor++ % 6);
+      const topPct = 13 + lane * 7.8 + (Math.random() * 2.0);
+      el.style.top = topPct + '%';
+      el.style.left = '102%';
+      danmakuLayer.appendChild(el);
+
+      const width = el.offsetWidth || 260;
+      const totalDist = window.innerWidth + width + 90;
+      const duration = 6400 + Math.random() * 2600;
+      const start = performance.now() - startProgress * duration;
+
+      function step(now) {
+        const t = (now - start) / duration;
+        if (t >= 1 || !el.parentNode) {
+          el.remove();
+          return;
+        }
+        el.style.transform = `translateX(${-t * totalDist}px)`;
+        requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    function burstDanmaku(lines, style = '', gapMs = 240) {
+      lines.forEach((line, idx) => {
+        setTimeout(() => spawnDanmaku(line, style), idx * gapMs);
+      });
+    }
+
+    const AMBIENT_DANMAKU = [
+      '前排打卡！第一章追更来晚了没？',
+      '青绿山水配暖黄驿灯，截图当壁纸！',
+      '宗门联盟、风暴教、异兽诸王三方暗战，世界观好大',
+      '小九肯定是青丘大人物，嘴太毒了我喜欢',
+      '师父的信居然是归墟海眼坐标残片？！',
+      '催更催更！快冲青云宗打脸长老！',
+      '滑翔过断崖的手感好丝滑',
+      '最后一封信写主角自己名字，细思极恐…'
+    ];
+
+    /* ============================================================
+       3. NARRATIVE DATA (Chapter 1 with full complex plot)
+       ============================================================ */
+    const HOOK_DIALOGUES = [
+      {
+        speaker: '青云长老', faction: '宗门联盟 · 青云宗',
+        text: '「沈驿，你灵根残缺、连外门考核都过不了！滚出青云宗，别脏了仙门灵脉！」——山门寒风刺骨，你却瞥见他袖口闪过一枚暗紫色的风暴教追踪玉符。',
+        danmaku: ['开局被逐出宗门，经典网文起手式！', '等等！长老袖子里那是风暴教玉符？！']
+      },
+      {
+        speaker: '沈驿', faction: '山海驿站 · 驿卒',
+        text: '原来如此……青云长老暗中勾结风暴教，用追踪阵定位我师父留下的山海驿站。宗门联盟、风暴教、异兽诸王三方都在抢那百封孤信。',
+        danmaku: ['主角智商在线！一眼看穿长老勾结风暴教']
+      },
+      {
+        speaker: '驿灯器灵', faction: '上古天驿遗物',
+        text: '【叮！捡到老驿遗留的「天驿灯」，签到系统已激活。】老驿遗言：送完一百封信，天路自开。每封信皆是「归墟海眼」的坐标残片——师父并未身死，而是被困海眼深处！',
+        danmaku: ['灯里住着签到系统！爽文味拉满！', '信是坐标残片，师父在归墟海眼！']
+      },
+      {
+        speaker: '沈驿', faction: '山海驿站 · 驿卒',
+        text: '我翻到灯底压着的最后一封信，没有地址，信封上只写着「沈驿亲启」——火漆封印的字迹，分明是我自己未来的笔锋。这封信，像一个早已闭环的时间轮回……',
+        danmaku: ['卧槽时间闭环！自己给自己写信！', '这伏笔埋得太深了']
+      },
+      {
+        speaker: '小九（九尾狐）', faction: '异兽诸王 · 青丘秘裔',
+        text: '「喂，废柴小驿卒，发什么呆呢？本宫——咳，本狐姑且屈尊陪你走一趟青丘古道。」她九尾轻晃，眉间隐现青丘公主的灵印。',
+        danmaku: ['抓到一只嘴硬的青丘公主！', '小九：差点说漏嘴喊本宫了哈哈哈']
+      },
+      {
+        speaker: '小九（九尾狐）', faction: '异兽诸王 · 青丘秘裔',
+        text: '「第一封信的收件处正是青云宗山门！长老派了风暴教的抢信异兽在半路截杀。骑上老驳，守住驿灯油量，把这封信狠狠拍回那老匹夫脸上！」',
+        danmaku: ['冲鸭！骑异兽杀回青云宗！', 'WASD转向，空格跳跃滑翔，Shift疾驰！']
+      }
+    ];
+
+    const ARRIVAL_DIALOGUES = [
+      {
+        speaker: '青云长老', faction: '宗门联盟 · 青云宗',
+        text: '「狂徒沈驿！你竟敢硬闯风暴墙、抢我宗门弟子机缘，还敢骑着异兽直冲山门？来人，将他与那盏妖灯一并拿下！」',
+        danmaku: ['长老急了！他急了！', '前方高能打脸名场面预警！']
+      },
+      {
+        speaker: '小九（九尾狐）', faction: '青丘公主 · 九尾现世',
+        text: '「呵，区区宗门长老，也配对天驿灯指手画脚？」九尾幻光乍现，青丘皇族威压震得众弟子倒退三步！「你怀里那枚风暴教追踪符，要不要本宫替你念给宗门联盟听听？」',
+        danmaku: ['小九亮出青丘公主威压了！！帅炸！', '长老通敌风暴教当场曝光！']
+      },
+      {
+        speaker: '沈驿', faction: '山海驿站 · 新代驿使',
+        text: '你立于青云宗山门石阶之上，暖黄驿灯照透漫天风雪。满场宗门弟子与长老噤若寒蝉——此刻，你决定说出哪一句打脸台词？',
+        isChoice: true
+      }
+    ];
+
+    const SLAP_CHOICES = [
+      {
+        tag: '霸气打脸 · 爽度翻倍',
+        text: '「长老勾结风暴教追踪驿站，今日我送的不是信，是青云宗的催命符——顺便，这宗门，我不要了！山海驿站，自立为宗！」',
+        shuang: 100,
+        replySpeaker: '青云长老',
+        replyFaction: '宗门联盟 · 震骇跪迎',
+        reply: '「噗——！你、你怎知追踪阵与归墟坐标？！天驿灯真的认主了……！」青云长老双膝一软，当众跪伏于青石阶前，怀中风暴教玉符咔嚓裂成两半！',
+        danmaku: ['燃起来了！！666666！！', '自立为宗！长老当众跪了哈哈哈', '爽度爆表！这波我给满分！', '青云宗颜面扫地！']
+      },
+      {
+        tag: '扮猪吃虎 · 借势压人',
+        text: '「长老急什么？宗门联盟、风暴教、异兽诸王三方都在找归墟坐标残片，您确定要当着青丘公主的面拆封吗？」',
+        shuang: 70,
+        replySpeaker: '青云长老',
+        replyFaction: '宗门联盟 · 汗流浃背',
+        reply: '青云长老脸色煞白，连退三步差点踩空石阶：「这、这封信老夫签收便是！求驿使切勿声张……」',
+        danmaku: ['好一招借势打脸！', '信息量拉满，长老腿都软了', '666 扮猪吃虎教科书']
+      },
+      {
+        tag: '冷峻隐忍 · 留待后算',
+        text: '「我只按师父遗命送信。第一封信已到，青云宗与风暴教欠驿站的账，来日百倍奉还。」',
+        shuang: 40,
+        replySpeaker: '青云长老',
+        replyFaction: '宗门联盟 · 惊疑不定',
+        reply: '长老接过滚烫的信封，手腕剧烈颤抖：「老驿的驿灯……果然还没熄灭……」',
+        danmaku: ['太克制了，不过气场还是稳的', '下次直接踩他脸上！', '坐等抽异兽蛋！']
+      }
+    ];
+
+    const BEAST_POOL = {
+      SSR: {
+        rarity: 'SSR',
+        name: '鲲鹏·团子',
+        desc: '【风暴源头幼体 · 绝世坐骑】化形如雪白团雀，展翼却遮天蔽日，滑翔距离最远！它体内封印着撕裂山海的风暴本源——未来终局，你将封印它，还是放它归海？'
+      },
+      SR: {
+        rarity: 'SR',
+        name: '九尾狐·小九（真身契约）',
+        desc: '【青丘公主 · 灵魅坐骑】九尾幻阵可令追击异兽停滞，疾驰自带桃花残影，也是驿站最毒舌的嘴替担当。'
+      },
+      N: {
+        rarity: 'N',
+        name: '老驳·进化印记',
+        desc: '【山海古兽 · 进化链：驳→天马→麒麟】铁蹄踏风，稳健耐力极佳，消耗信力即可开启血脉进化。'
+      }
+    };
+
+    /* ============================================================
+       4. GAME STATE & PERSISTENCE
+       ============================================================ */
+    const SAVE_KEY = 'shanhai_yizhan_ch1_save_v1';
+    function loadSave() {
+      try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch { return {}; }
+    }
+    function writeSave(patch) {
+      const cur = loadSave();
+      const next = { ...cur, ...patch };
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    }
+
+    const TRACK_LENGTH = 2400; // meters/zhang to Qingyun Sect Gate
+    const LANE_LIMIT = 11.5;
+
+    const state = {
+      phase: 'title', // title | chapter | hook | race | pause | fail | arrival | gacha | settlement | cliffhanger
+      oil: 100,
+      boost: 100,
+      xinli: 0,
+      chests: 0,
+      shuang: 0,
+      distance: 0,
+      speed: 24,
+      raceElapsed: 0,
+      playerX: 0,
+      playerY: 0,
+      playerVy: 0,
+      isGrounded: true,
+      isGliding: false,
+      isBoosting: false,
+      invulnTimer: 0,
+      shakeTimer: 0,
+      ambientDanmakuTimer: 3,
+      drawnBeasts: [],
+      firstDrawDone: false,
+      choicePicked: null,
+      dialogueQueue: [],
+      dialogueIdx: 0,
+      dialogueOnDone: null,
+      keys: { left: false, right: false, up: false, down: false, jump: false, boost: false }
+    };
+
+    /* ============================================================
+       5. THREE.JS EPIC QINGLV SHANSHUI 3D WORLD
+       ============================================================ */
+    const canvasWrap = document.getElementById('canvas-wrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.28;
+    canvasWrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x6daaa3, 0.0027);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 760);
+    camera.position.set(0, 6.5, 13);
+
+    // --- Procedural Canvas Textures for painterly 青绿山水 look ---
+    function makeRoadTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      // Base warm celadon-slate stone
+      ctx.fillStyle = '#536e6e';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Stone slabs grid (staggered)
+      const rows = 8;
+      const rowH = 512 / rows;
+      for (let r = 0; r < rows; r++) {
+        const cols = 6;
+        const colW = 512 / cols;
+        const offset = (r % 2) * (colW * 0.5);
+        for (let col = -1; col <= cols; col++) {
+          const x = col * colW + offset;
+          const y = r * rowH;
+          const shade = 78 + ((r * 37 + col * 53) % 24);
+          const gShift = 104 + ((r * 19 + col * 29) % 22);
+          const bShift = 102 + ((r * 23 + col * 17) % 20);
+          ctx.fillStyle = `rgb(${shade}, ${gShift}, ${bShift})`;
+          ctx.fillRect(x + 3, y + 3, colW - 6, rowH - 6);
+
+          // Highlight bevel top-left
+          ctx.fillStyle = 'rgba(235, 245, 232, 0.14)';
+          ctx.fillRect(x + 3, y + 3, colW - 6, 4);
+          // Shadow bevel bottom-right
+          ctx.fillStyle = 'rgba(18, 36, 42, 0.28)';
+          ctx.fillRect(x + 3, y + rowH - 6, colW - 6, 3);
+        }
+      }
+
+      // Subtle stone grain & mineral dust
+      for (let i = 0; i < 1400; i++) {
+        const gx = Math.random() * 512;
+        const gy = Math.random() * 512;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(245,232,196,0.10)' : 'rgba(20,42,46,0.14)';
+        ctx.fillRect(gx, gy, 2 + Math.random() * 3, 2 + Math.random() * 3);
+      }
+
+      // Mossy weathered borders on left & right
+      const leftMoss = ctx.createLinearGradient(0, 0, 68, 0);
+      leftMoss.addColorStop(0, 'rgba(54, 118, 86, 0.72)');
+      leftMoss.addColorStop(1, 'rgba(54, 118, 86, 0)');
+      ctx.fillStyle = leftMoss;
+      ctx.fillRect(0, 0, 68, 512);
+
+      const rightMoss = ctx.createLinearGradient(512, 0, 444, 0);
+      rightMoss.addColorStop(0, 'rgba(54, 118, 86, 0.72)');
+      rightMoss.addColorStop(1, 'rgba(54, 118, 86, 0)');
+      ctx.fillStyle = rightMoss;
+      ctx.fillRect(444, 0, 68, 512);
+
+      // Subtle worn center courier path & gold-ochre seam inlays
+      const centerWear = ctx.createLinearGradient(170, 0, 342, 0);
+      centerWear.addColorStop(0, 'rgba(218, 198, 152, 0)');
+      centerWear.addColorStop(0.5, 'rgba(218, 198, 152, 0.18)');
+      centerWear.addColorStop(1, 'rgba(218, 198, 152, 0)');
+      ctx.fillStyle = centerWear;
+      ctx.fillRect(170, 0, 172, 512);
+
+      ctx.strokeStyle = 'rgba(224, 184, 102, 0.48)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(42, 0); ctx.lineTo(42, 512);
+      ctx.moveTo(470, 0); ctx.lineTo(470, 512);
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 2);
+      return tex;
+    }
+
+    function makeRiverTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 512, 0);
+      grad.addColorStop(0, '#2a7b82');
+      grad.addColorStop(0.35, '#43a5a4');
+      grad.addColorStop(0.65, '#379298');
+      grad.addColorStop(1, '#246c78');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Flowing water streaks & golden sunset glints
+      for (let i = 0; i < 180; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const h = 24 + Math.random() * 75;
+        ctx.fillStyle = i % 4 === 0 ? 'rgba(255, 232, 176, 0.28)' : 'rgba(185, 245, 238, 0.22)';
+        ctx.fillRect(x, y, 2 + Math.random() * 4, h);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 14);
+      return tex;
+    }
+
+    function makeMistTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(128, 64, 12, 128, 64, 124);
+      grad.addColorStop(0, 'rgba(244, 250, 246, 0.72)');
+      grad.addColorStop(0.5, 'rgba(220, 242, 236, 0.34)');
+      grad.addColorStop(1, 'rgba(210, 236, 232, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 128);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeStormTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 512);
+      g.addColorStop(0, 'rgba(42, 20, 84, 0.05)');
+      g.addColorStop(0.25, 'rgba(66, 36, 128, 0.78)');
+      g.addColorStop(0.65, 'rgba(92, 46, 168, 0.88)');
+      g.addColorStop(1, 'rgba(32, 18, 64, 0.2)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Swirling violet/cyan storm veins
+      for (let i = 0; i < 42; i++) {
+        ctx.strokeStyle = i % 3 === 0 ? 'rgba(174, 146, 255, 0.5)' : 'rgba(96, 224, 240, 0.32)';
+        ctx.lineWidth = 2 + Math.random() * 5;
+        ctx.beginPath();
+        const sx = Math.random() * 512;
+        ctx.moveTo(sx, 0);
+        ctx.bezierCurveTo(sx + 60, 170, sx - 60, 340, sx + 30, 512);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function makePetalTexture() {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.translate(32, 32);
+      ctx.rotate(-0.35);
+      const grad = ctx.createRadialGradient(-4, -4, 2, 0, 0, 26);
+      grad.addColorStop(0, 'rgba(255, 244, 248, 1)');
+      grad.addColorStop(0.55, 'rgba(255, 174, 198, 0.95)');
+      grad.addColorStop(1, 'rgba(242, 124, 158, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 22, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      return new THREE.CanvasTexture(c);
+    }
+
+    const roadTex = makeRoadTexture();
+    const riverTex = makeRiverTexture();
+    const mistTex = makeMistTexture();
+    const stormTex = makeStormTexture();
+    const petalTex = makePetalTexture();
+
+    // Brighter 青绿山水 daylight-dusk Sky Dome
+    const skyGeo = new THREE.SphereGeometry(620, 36, 24);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        topColor: { value: new THREE.Color(0x1f5678) },
+        midColor: { value: new THREE.Color(0x63b4ac) },
+        horizonColor: { value: new THREE.Color(0xf8cfa0) },
+        stormColor: { value: new THREE.Color(0x462b78) }
+      },
+      vertexShader: `
+        varying vec3 vPos;
+        void main() {
+          vPos = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 midColor;
+        uniform vec3 horizonColor;
+        uniform vec3 stormColor;
+        varying vec3 vPos;
+        void main() {
+          float h = clamp(vPos.y, 0.0, 1.0);
+          vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.30, h));
+          col = mix(col, topColor, smoothstep(0.28, 0.88, h));
+          // Warm sunlit gold glow around right-forward sun
+          vec3 sunDir = normalize(vec3(0.32, 0.28, -0.90));
+          float sunGlow = pow(max(dot(vPos, sunDir), 0.0), 8.0);
+          col += vec3(0.36, 0.24, 0.10) * sunGlow;
+          // Distant storm wall atmospheric violet tint dead-ahead-left
+          float stormFactor = smoothstep(0.45, 0.96, -vPos.z) * (1.0 - smoothstep(0.0, 0.42, h));
+          col = mix(col, stormColor, stormFactor * 0.34);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    const skyDome = new THREE.Mesh(skyGeo, skyMat);
+    scene.add(skyDome);
+
+    // Brighter daylight-dusk Qinglv lighting
+    const hemiLight = new THREE.HemisphereLight(0xd6f7ee, 0x4b7469, 1.42);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffe8bd, 2.15);
+    sunLight.position.set(75, 110, 45);
+    scene.add(sunLight);
+
+    const warmBackLight = new THREE.DirectionalLight(0xffc384, 0.72);
+    warmBackLight.position.set(45, 42, -120);
+    scene.add(warmBackLight);
+
+    const rimLight = new THREE.DirectionalLight(0x8e7bff, 0.58);
+    rimLight.position.set(-55, 35, -110);
+    scene.add(rimLight);
+
+    // Radiant Sun + Golden Corona
+    const sunGroup = new THREE.Group();
+    const sunDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(20, 32),
+      new THREE.MeshBasicMaterial({ color: 0xfff5d4, transparent: true, opacity: 0.94, fog: false })
+    );
+    const sunHalo = new THREE.Mesh(
+      new THREE.CircleGeometry(46, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffd07a, transparent: true, opacity: 0.34, fog: false })
+    );
+    sunHalo.position.z = -1;
+    sunGroup.add(sunDisc, sunHalo);
+    sunGroup.position.set(130, 115, -420);
+    scene.add(sunGroup);
+
+    // BIGGER EPIC STORM WALL (towering cosmic vortex curtains + rings + lightning)
+    const stormWallGroup = new THREE.Group();
+    const stormCurtainMat = new THREE.MeshBasicMaterial({
+      map: stormTex,
+      color: 0x9b7aff,
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+      fog: false,
+      depthWrite: false
+    });
+    const stormPillars = [];
+    for (let i = 0; i < 9; i++) {
+      const wTop = 28 + (i % 3) * 10;
+      const wBot = 42 + (i % 2) * 14;
+      const h = 230 + (i % 3) * 35;
+      const pillar = new THREE.Mesh(
+        new THREE.CylinderGeometry(wTop, wBot, h, 14, 1, true),
+        stormCurtainMat
+      );
+      const xOff = -280 + i * 70;
+      pillar.position.set(xOff, 82, -485 - Math.abs(i - 4) * 16);
+      stormWallGroup.add(pillar);
+      stormPillars.push(pillar);
+    }
+    // Giant swirling storm vortex rings high above
+    const stormRings = [];
+    for (let r = 0; r < 3; r++) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(95 + r * 42, 4.5 + r * 1.5, 8, 40),
+        new THREE.MeshBasicMaterial({
+          color: r === 1 ? 0x8beeff : 0xa378ff,
+          transparent: true,
+          opacity: 0.42 - r * 0.08,
+          fog: false
+        })
+      );
+      ring.rotation.x = Math.PI / 2.25;
+      ring.position.set(0, 165 + r * 18, -470);
+      stormWallGroup.add(ring);
+      stormRings.push(ring);
+    }
+    // Jagged lightning bolts across the storm wall
+    const lightningBolts = [];
+    const boltMat = new THREE.MeshBasicMaterial({ color: 0xe6d6ff, transparent: true, opacity: 0, fog: false });
+    for (let b = 0; b < 4; b++) {
+      const bolt = new THREE.Group();
+      let bx = 0, by = 175;
+      for (let s = 0; s < 6; s++) {
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(2.2 - s * 0.2, 28, 2.2), boltMat);
+        const nx = bx + (s % 2 === 0 ? 1 : -1) * (8 + b * 2);
+        seg.position.set((bx + nx) * 0.5, by - 14, 0);
+        seg.rotation.z = (nx - bx) * 0.035;
+        bolt.add(seg);
+        bx = nx; by -= 26;
+      }
+      bolt.position.set(-150 + b * 100, 0, -455);
+      stormWallGroup.add(bolt);
+      lightningBolts.push(bolt);
+    }
+    const stormLightning = new THREE.PointLight(0x9f7aff, 3.2, 340);
+    stormLightning.position.set(0, 95, -420);
+    stormWallGroup.add(stormLightning);
+    scene.add(stormWallGroup);
+
+    // FLOATING ISLANDS (浮空仙岛 with pavilions & waterfalls)
+    const floatingIslandsGroup = new THREE.Group();
+    scene.add(floatingIslandsGroup);
+    const floatingIslands = [];
+
+    function createFloatingIsland(scale = 1) {
+      const g = new THREE.Group();
+      // Inverted craggy stone underside
+      const baseGeo = new THREE.ConeGeometry(12 * scale, 18 * scale, 7, 2);
+      const pos = baseGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        if (y > -8 * scale) {
+          pos.setX(i, pos.getX(i) * (0.82 + Math.random() * 0.36));
+          pos.setZ(i, pos.getZ(i) * (0.82 + Math.random() * 0.36));
+        }
+      }
+      baseGeo.computeVertexNormals();
+      const rock = new THREE.Mesh(
+        baseGeo,
+        new THREE.MeshStandardMaterial({ color: 0x3b636b, roughness: 0.88, flatShading: true })
+      );
+      rock.rotation.x = Math.PI;
+      rock.position.y = -9 * scale;
+      g.add(rock);
+
+      // Lush malachite top plateau
+      const top = new THREE.Mesh(
+        new THREE.CylinderGeometry(12.2 * scale, 10.6 * scale, 2.4 * scale, 8),
+        new THREE.MeshStandardMaterial({ color: 0x459e7d, roughness: 0.82, flatShading: true })
+      );
+      top.position.y = 0.6 * scale;
+      g.add(top);
+
+      // Miniature Chinese pavilion silhouette on top
+      const pavRoof = new THREE.Mesh(
+        new THREE.ConeGeometry(4.2 * scale, 2.8 * scale, 6),
+        new THREE.MeshStandardMaterial({ color: 0x1f4c59, emissive: 0x0b2229, roughness: 0.6 })
+      );
+      pavRoof.position.set(0, 6.2 * scale, 0);
+      const pavBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.2 * scale, 2.4 * scale, 3.4 * scale, 6),
+        new THREE.MeshStandardMaterial({ color: 0xe6be70, emissive: 0x4d340d, roughness: 0.5 })
+      );
+      pavBody.position.set(0, 3.3 * scale, 0);
+      g.add(pavBody, pavRoof);
+
+      // Cascading spirit waterfall ribbon
+      const fall = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.2 * scale, 34 * scale),
+        new THREE.MeshBasicMaterial({
+          color: 0xdffcf7,
+          transparent: true,
+          opacity: 0.45,
+          side: THREE.DoubleSide
+        })
+      );
+      fall.position.set(5.5 * scale, -17 * scale, 4 * scale);
+      g.add(fall);
+
+      return g;
+    }
+
+    const islandSpecs = [
+      [-82, 54, -180, 1.15],
+      [94, 62, -230, 1.35],
+      [-125, 76, -320, 1.6],
+      [135, 84, -360, 1.75],
+      [-55, 68, -400, 1.4],
+      [68, 74, -425, 1.5]
+    ];
+    islandSpecs.forEach(([x, y, z, s], idx) => {
+      const isl = createFloatingIsland(s);
+      isl.position.set(x, y, z);
+      isl.userData = { baseY: y, phase: idx * 1.15 };
+      floatingIslandsGroup.add(isl);
+      floatingIslands.push(isl);
+    });
+
+    // TEXTURED STONE SLAB ROAD + CARVED EDGES + LANTERNS + JADE RIVER BESIDE
+    const roadGroup = new THREE.Group();
+    scene.add(roadGroup);
+    const ROAD_SEG_LEN = 40;
+    const ROAD_SEG_COUNT = 14;
+    const roadSegments = [];
+
+    const roadMat = new THREE.MeshStandardMaterial({
+      map: roadTex,
+      roughness: 0.78,
+      metalness: 0.08
+    });
+    const curbStoneMat = new THREE.MeshStandardMaterial({
+      color: 0xaab5a8,
+      roughness: 0.72,
+      metalness: 0.06
+    });
+    const edgeGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xdba954,
+      emissive: 0x362105,
+      roughness: 0.48,
+      metalness: 0.35
+    });
+    const cliffMat = new THREE.MeshStandardMaterial({
+      color: 0x325861,
+      roughness: 0.9
+    });
+    const lanternGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe49c });
+
+    for (let i = 0; i < ROAD_SEG_COUNT; i++) {
+      const seg = new THREE.Group();
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(26, 1.5, ROAD_SEG_LEN + 0.3), roadMat);
+      deck.position.y = -0.75;
+      seg.add(deck);
+
+      // Carved stone curbs + golden trim inlays
+      [-1, 1].forEach((side) => {
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.55, ROAD_SEG_LEN + 0.3), curbStoneMat);
+        curb.position.set(side * 12.95, 0.22, 0);
+        seg.add(curb);
+
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, ROAD_SEG_LEN + 0.3), edgeGoldMat);
+        trim.position.set(side * 12.25, 0.08, 0);
+        seg.add(trim);
+
+        // Periodic stone balustrade posts & warm roadside courier lanterns
+        for (let p = -1; p <= 1; p += 2) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.45, 0.7), curbStoneMat);
+          post.position.set(side * 13.0, 0.72, p * 10);
+          seg.add(post);
+
+          if (p === -1) {
+            const lanternCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), lanternGlowMat);
+            lanternCore.position.set(side * 13.0, 1.82, p * 10);
+            const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.35, 4), cliffMat);
+            lanternCap.position.set(side * 13.0, 2.22, p * 10);
+            seg.add(lanternCore, lanternCap);
+          }
+        }
+      });
+
+      // Elevated stone causeway foundation
+      const under = new THREE.Mesh(new THREE.BoxGeometry(28.5, 11, ROAD_SEG_LEN + 0.3), cliffMat);
+      under.position.y = -6.8;
+      seg.add(under);
+
+      // Rocky riverbank shoulder beside road
+      const leftBank = new THREE.Mesh(
+        new THREE.BoxGeometry(9, 4.5, ROAD_SEG_LEN + 0.4),
+        new THREE.MeshStandardMaterial({ color: 0x457d6e, roughness: 0.9 })
+      );
+      leftBank.position.set(-18.5, -5.6, 0);
+      const rightBank = leftBank.clone();
+      rightBank.position.x = 18.5;
+      seg.add(leftBank, rightBank);
+
+      seg.position.z = -i * ROAD_SEG_LEN + 40;
+      roadGroup.add(seg);
+      roadSegments.push(seg);
+    }
+
+    // SHIMMERING JADE RIVER BESIDE THE ROAD (left & right valley waters)
+    const riverMat = new THREE.MeshStandardMaterial({
+      map: riverTex,
+      color: 0x6ce0d8,
+      emissive: 0x12474a,
+      roughness: 0.22,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.92
+    });
+    const riverGroup = new THREE.Group();
+    const leftRiver = new THREE.Mesh(new THREE.PlaneGeometry(140, 680), riverMat);
+    leftRiver.rotation.x = -Math.PI / 2;
+    leftRiver.position.set(-86, -4.6, -260);
+    const rightRiver = new THREE.Mesh(new THREE.PlaneGeometry(140, 680), riverMat);
+    rightRiver.rotation.x = -Math.PI / 2;
+    rightRiver.position.set(86, -4.6, -260);
+    riverGroup.add(leftRiver, rightRiver);
+    scene.add(riverGroup);
+
+    // LAYERED QINGLV MIST MOUNTAINS (sculpted multi-peak ridges, NOT cones!)
+    const sceneryGroup = new THREE.Group();
+    scene.add(sceneryGroup);
+    const mountains = [];
+    const peachTrees = [];
+    const clouds = [];
+
+    function createQinglvMountainRange(width, height, depth, paletteIdx = 0) {
+      // Displaced multi-peak ridge geometry with vertex color Qinglv mineral gradient
+      const segX = 16;
+      const segZ = 10;
+      const geo = new THREE.PlaneGeometry(width, depth, segX, segZ);
+      geo.rotateX(-Math.PI / 2);
+
+      // 3-4 irregular peaks per ridge cluster
+      const peaks = [
+        { x: -width * 0.24, z: (Math.random() - 0.5) * depth * 0.25, h: height * (0.65 + Math.random() * 0.35), r: width * 0.26 },
+        { x: 0.04 * width, z: (Math.random() - 0.5) * depth * 0.2, h: height, r: width * 0.30 },
+        { x: width * 0.27, z: (Math.random() - 0.5) * depth * 0.28, h: height * (0.55 + Math.random() * 0.38), r: width * 0.24 }
+      ];
+
+      const pos = geo.attributes.position;
+      const colors = new Float32Array(pos.count * 3);
+
+      const cBase = new THREE.Color(paletteIdx % 2 === 0 ? 0x9b8659 : 0x7c7454); // warm ochre base
+      const cMid = new THREE.Color(paletteIdx % 3 === 0 ? 0x2f8f77 : (paletteIdx % 3 === 1 ? 0x3b9d82 : 0x2a7d76)); // malachite green
+      const cTop = new THREE.Color(paletteIdx % 2 === 0 ? 0x266a8a : 0x347e94); // mineral azurite peak
+      const cGold = new THREE.Color(0xe5c883); // sunlit ridge highlight
+      const tmpCol = new THREE.Color();
+
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vz = pos.getZ(i);
+        // Taper smoothly to 0 at edges so ridges sit naturally in mist/water
+        const ex = 1 - Math.pow(Math.min(1, Math.abs(vx) / (width * 0.5)), 2.2);
+        const ez = 1 - Math.pow(Math.min(1, Math.abs(vz) / (depth * 0.5)), 2.2);
+        const edgeMask = Math.max(0, ex * ez);
+
+        let y = 0;
+        for (let p = 0; p < peaks.length; p++) {
+          const pk = peaks[p];
+          const dx = (vx - pk.x) / pk.r;
+          const dz = (vz - pk.z) / (depth * 0.38);
+          const d2 = dx * dx + dz * dz;
+          y += pk.h * Math.exp(-d2 * 1.45);
+        }
+        // Organic craggy rock fold detail
+        const crag = Math.sin(vx * 0.17 + vz * 0.11) * 2.4 + Math.cos(vx * 0.31 - vz * 0.23) * 1.4;
+        y = Math.max(0, (y + crag) * edgeMask);
+        pos.setY(i, y);
+
+        const t = Math.min(1, y / Math.max(1, height));
+        if (t < 0.32) {
+          tmpCol.copy(cBase).lerp(cMid, t / 0.32);
+        } else if (t < 0.78) {
+          tmpCol.copy(cMid).lerp(cTop, (t - 0.32) / 0.46);
+        } else {
+          tmpCol.copy(cTop).lerp(cGold, (t - 0.78) / 0.22 * 0.65);
+        }
+        colors[i * 3] = tmpCol.r;
+        colors[i * 3 + 1] = tmpCol.g;
+        colors[i * 3 + 2] = tmpCol.b;
+      }
+
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+      const mat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.86,
+        metalness: 0.04,
+        flatShading: true
+      });
+      return new THREE.Mesh(geo, mat);
+    }
+
+    // 3 layered bands of 青绿 mountains (near, mid, far)
+    for (let i = 0; i < 28; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const layer = i % 3; // 0 = near crags, 1 = mid range, 2 = far tall peaks
+      const distX = layer === 0 ? (48 + Math.random() * 26) : (layer === 1 ? (88 + Math.random() * 44) : (148 + Math.random() * 68));
+      const w = layer === 0 ? (46 + Math.random() * 24) : (layer === 1 ? (76 + Math.random() * 38) : (120 + Math.random() * 55));
+      const h = layer === 0 ? (26 + Math.random() * 20) : (layer === 1 ? (52 + Math.random() * 34) : (88 + Math.random() * 52));
+      const d = w * (0.62 + Math.random() * 0.25);
+
+      const ridge = createQinglvMountainRange(w, h, d, i);
+      ridge.position.set(side * distX, -6.5, -(i / 28) * 520 + 40);
+      ridge.rotation.y = side * (0.28 + Math.random() * 0.45);
+      sceneryGroup.add(ridge);
+      mountains.push(ridge);
+    }
+
+    // Graceful Forked Peach Trees along the riverbank
+    function createPeachTree() {
+      const g = new THREE.Group();
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3028, roughness: 0.92 });
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.36, 3.8, 6), trunkMat);
+      trunk.position.y = 1.9;
+      trunk.rotation.z = (Math.random() - 0.5) * 0.32;
+      g.add(trunk);
+
+      // Forked bough
+      const bough = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.18, 2.4, 5), trunkMat);
+      bough.position.set(0.75, 3.4, 0.2);
+      bough.rotation.z = -0.68;
+      g.add(bough);
+
+      const blossomColors = [0xffb8c9, 0xf794ad, 0xffd7e2];
+      const crownOffsets = [
+        [0, 4.3, 0, 1.55],
+        [1.35, 4.1, 0.35, 1.25],
+        [-1.05, 3.9, -0.35, 1.2],
+        [0.4, 5.0, -0.45, 1.05],
+        [-0.45, 4.7, 0.55, 0.95]
+      ];
+      crownOffsets.forEach(([x, y, z, rad], idx) => {
+        const bMat = new THREE.MeshStandardMaterial({
+          color: blossomColors[idx % blossomColors.length],
+          emissive: 0x4a1928,
+          emissiveIntensity: 0.32,
+          roughness: 0.72,
+          flatShading: true
+        });
+        const b = new THREE.Mesh(new THREE.IcosahedronGeometry(rad, 1), bMat);
+        b.scale.set(1.25, 0.65, 1.15);
+        b.position.set(x, y, z);
+        g.add(b);
+      });
+      return g;
+    }
+
+    for (let i = 0; i < 24; i++) {
+      const tree = createPeachTree();
+      const side = i % 2 === 0 ? -1 : 1;
+      tree.position.set(side * (16.5 + Math.random() * 5.2), -2.4, -i * 19 + 20);
+      tree.rotation.y = Math.random() * Math.PI * 2;
+      sceneryGroup.add(tree);
+      peachTrees.push(tree);
+    }
+
+    // Layered Soft Ink-Wash Mist Ribbons (云海流岚 between mountain layers)
+    const mistRibbonMat = new THREE.MeshBasicMaterial({
+      map: mistTex,
+      color: 0xeaf7f2,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    for (let i = 0; i < 26; i++) {
+      const w = 55 + Math.random() * 65;
+      const h = 14 + Math.random() * 14;
+      const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mistRibbonMat);
+      const side = i % 2 === 0 ? -1 : 1;
+      ribbon.position.set(
+        side * (35 + Math.random() * 115),
+        4 + Math.random() * 34,
+        -(i / 26) * 500 + 20
+      );
+      sceneryGroup.add(ribbon);
+      clouds.push(ribbon);
+    }
+
+    // PEACH BLOSSOM PARTICLES (漫天桃花瓣 drifting across the valley)
+    const PETAL_COUNT = 260;
+    const petalPositions = new Float32Array(PETAL_COUNT * 3);
+    const petalPhases = new Float32Array(PETAL_COUNT);
+    for (let i = 0; i < PETAL_COUNT; i++) {
+      petalPositions[i * 3] = (Math.random() - 0.5) * 60;
+      petalPositions[i * 3 + 1] = 1 + Math.random() * 20;
+      petalPositions[i * 3 + 2] = -Math.random() * 120 + 20;
+      petalPhases[i] = Math.random() * Math.PI * 2;
+    }
+    const petalGeo = new THREE.BufferGeometry();
+    petalGeo.setAttribute('position', new THREE.BufferAttribute(petalPositions, 3));
+    const petalPoints = new THREE.Points(
+      petalGeo,
+      new THREE.PointsMaterial({
+        map: petalTex,
+        size: 0.72,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false
+      })
+    );
+    scene.add(petalPoints);
+
+    // 3D SPEED WIND LINES (subtle peripheral rush when sprinting/boosting)
+    const speedLinesGroup = new THREE.Group();
+    const speedLines = [];
+    const speedLineMat = new THREE.MeshBasicMaterial({
+      color: 0xe6fff8,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false
+    });
+    for (let i = 0; i < 18; i++) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 8 + Math.random() * 8), speedLineMat);
+      const side = i % 2 === 0 ? -1 : 1;
+      line.position.set(side * (7 + Math.random() * 9), 1.5 + Math.random() * 7.5, -Math.random() * 60);
+      speedLinesGroup.add(line);
+      speedLines.push(line);
+    }
+    scene.add(speedLinesGroup);
+
+    /* ============================================================
+       6. FIERCE MYTHICAL BEAST MOUNT + CLEAR RIDER + ORNATE LAMP
+       ============================================================ */
+    const playerGroup = new THREE.Group();
+    scene.add(playerGroup);
+
+    const mountGroup = new THREE.Group();
+    mountGroup.scale.set(1.28, 1.28, 1.28); // Larger, commanding silhouette
+    playerGroup.add(mountGroup);
+
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0xeef4f0,
+      roughness: 0.38,
+      metalness: 0.14
+    });
+    const armorMat = new THREE.MeshStandardMaterial({
+      color: 0x1d7d74,
+      emissive: 0x0a3b38,
+      roughness: 0.32,
+      metalness: 0.25
+    });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xf7cb6b,
+      emissive: 0x6b4108,
+      metalness: 0.65,
+      roughness: 0.22
+    });
+    const crimsonMat = new THREE.MeshStandardMaterial({
+      color: 0xd94336,
+      emissive: 0x4f110c,
+      roughness: 0.45
+    });
+    const eyeGlowMat = new THREE.MeshBasicMaterial({ color: 0xffd24c });
+
+    // Muscular Torso + Haunches
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.68, 1.95, 8, 14), bodyMat);
+    torso.rotation.x = Math.PI / 2;
+    torso.position.set(0, 1.48, 0.05);
+    mountGroup.add(torso);
+
+    // Armored Shoulder & Chest Plates (fierce silhouette from rear-quarter)
+    const chestArmor = new THREE.Mesh(new THREE.ConeGeometry(0.84, 1.35, 8), armorMat);
+    chestArmor.rotation.x = -Math.PI / 2.25;
+    chestArmor.position.set(0, 1.68, -0.92);
+    mountGroup.add(chestArmor);
+
+    [-1, 1].forEach((side) => {
+      const pauldron = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.95, 6), armorMat);
+      pauldron.position.set(side * 0.68, 1.75, -0.78);
+      pauldron.rotation.z = -side * 0.65;
+      pauldron.rotation.x = 0.28;
+      mountGroup.add(pauldron);
+
+      const goldTrim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.05, 6, 12), goldMat);
+      goldTrim.position.set(side * 0.65, 1.62, -0.78);
+      goldTrim.rotation.y = Math.PI / 2;
+      mountGroup.add(goldTrim);
+    });
+
+    // Spiked Dorsal Mane / Ridge along neck & spine
+    for (let s = 0; s < 5; s++) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.48 - s * 0.04, 5), s % 2 === 0 ? goldMat : armorMat);
+      spike.position.set(0, 2.38 - s * 0.14, -1.25 + s * 0.48);
+      spike.rotation.x = -0.55;
+      mountGroup.add(spike);
+    }
+
+    // Arched Muscular Neck & Fierce Predatory Head
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.56, 1.32, 8), bodyMat);
+    neck.position.set(0, 2.22, -1.32);
+    neck.rotation.x = 0.44;
+    mountGroup.add(neck);
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 2.75, -1.85);
+    const snout = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.25, 7), bodyMat);
+    snout.rotation.x = -Math.PI / 2.05;
+    snout.position.set(0, 0, -0.15);
+    headGroup.add(snout);
+
+    // Fierce Mane Ruff + Glowing Amber Eyes
+    const ruff = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.72, 7), armorMat);
+    ruff.rotation.x = Math.PI / 2.4;
+    ruff.position.set(0, -0.05, 0.35);
+    headGroup.add(ruff);
+
+    [-1, 1].forEach((side) => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), eyeGlowMat);
+      eye.position.set(side * 0.28, 0.12, -0.25);
+      headGroup.add(eye);
+
+      // Swept-back fierce brow horns
+      const browHorn = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.72, 5), goldMat);
+      browHorn.position.set(side * 0.28, 0.38, 0.25);
+      browHorn.rotation.x = -0.95;
+      browHorn.rotation.z = -side * 0.35;
+      headGroup.add(browHorn);
+    });
+
+    // Dramatic Curved Main Golden Horn (独角) with gold collar
+    const hornMain = new THREE.Mesh(new THREE.ConeGeometry(0.14, 1.38, 6), goldMat);
+    hornMain.position.set(0, 0.62, -0.22);
+    hornMain.rotation.x = -0.36;
+    const hornTip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.62, 6), new THREE.MeshBasicMaterial({ color: 0xfff3b8 }));
+    hornTip.position.set(0, 1.18, -0.44);
+    hornTip.rotation.x = -0.18;
+    headGroup.add(hornMain, hornTip);
+    mountGroup.add(headGroup);
+
+    // Articulated Strong Legs with Golden Hooves & Ankle Spurs
+    const legs = [];
+    const legOffsets = [
+      [-0.50, 0.74, -0.82],
+      [0.50, 0.74, -0.82],
+      [-0.50, 0.74, 0.88],
+      [0.50, 0.74, 0.88]
+    ];
+    legOffsets.forEach(([x, y, z]) => {
+      const leg = new THREE.Group();
+      leg.position.set(x, y + 0.35, z);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.82, 6), bodyMat);
+      upper.position.y = -0.38;
+      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.10, 0.68, 6), armorMat);
+      lower.position.y = -0.92;
+      const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.18, 0.24, 6), goldMat);
+      hoof.position.y = -1.24;
+      leg.add(upper, lower, hoof);
+      mountGroup.add(leg);
+      legs.push(leg);
+    });
+
+    // Grand Sweeping Multi-Tiered Spirit Wings (wide, fierce, luminous!)
+    const wingMatPrimary = new THREE.MeshStandardMaterial({
+      color: 0x8ef7e4,
+      emissive: 0x1d7d70,
+      emissiveIntensity: 0.65,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide
+    });
+    const wingMatTip = new THREE.MeshStandardMaterial({
+      color: 0xffe094,
+      emissive: 0x8c5c12,
+      emissiveIntensity: 0.55,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide
+    });
+    function createWing(side) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.64, 1.92, -0.25);
+
+      // Leading golden wing-arm bone
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.12, 0.16), goldMat);
+      arm.position.set(side * 1.02, 0.25, -0.1);
+      arm.rotation.z = side * 0.18;
+      arm.rotation.y = -side * 0.18;
+      pivot.add(arm);
+
+      // 5 swept layered feathers
+      for (let f = 0; f < 5; f++) {
+        const len = 2.65 - f * 0.34;
+        const feather = new THREE.Mesh(
+          new THREE.BoxGeometry(len, 0.06, 0.44 - f * 0.03),
+          f === 0 ? wingMatTip : wingMatPrimary
+        );
+        feather.position.set(side * (1.28 - f * 0.16), 0.22 - f * 0.10, f * 0.34);
+        feather.rotation.y = -side * (0.20 + f * 0.13);
+        feather.rotation.z = side * (0.14 - f * 0.05);
+        pivot.add(feather);
+      }
+      return pivot;
+    }
+    const leftWing = createWing(-1);
+    const rightWing = createWing(1);
+    mountGroup.add(leftWing, rightWing);
+
+    // 5 Fierce Articulated Flowing Tails (jade, snow-white & gold tips)
+    const tails = [];
+    for (let t = -2; t <= 2; t++) {
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(t * 0.16, 1.62, 1.05);
+      const isCenter = t === 0;
+      const seg1 = new THREE.Mesh(
+        new THREE.ConeGeometry(isCenter ? 0.20 : 0.15, isCenter ? 2.25 : 1.85, 6),
+        isCenter ? goldMat : (Math.abs(t) === 1 ? armorMat : bodyMat)
+      );
+      seg1.rotation.x = Math.PI / 2 + 0.22;
+      seg1.position.set(0, 0.15, isCenter ? 1.1 : 0.92);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.72, 5), goldMat);
+      tip.rotation.x = Math.PI / 2 + 0.08;
+      tip.position.set(0, 0.32, isCenter ? 2.15 : 1.75);
+      tailPivot.add(seg1, tip);
+      tailPivot.rotation.y = t * 0.22;
+      tailPivot.userData = { baseYRot: t * 0.22 };
+      mountGroup.add(tailPivot);
+      tails.push(tailPivot);
+    }
+
+    // CLEARER HEROIC RIDER (沈驿 in sculpted ink-jade courier robe, scroll pack, hat ribbon, billowing scarf)
+    const riderGroup = new THREE.Group();
+    riderGroup.position.set(0, 2.02, 0.02);
+
+    // Saddle base
+    const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.2, 0.95), crimsonMat);
+    saddle.position.y = 0.05;
+    riderGroup.add(saddle);
+
+    // Lower robe & torso tunic (higher contrast against bright sky)
+    const tunicMat = new THREE.MeshStandardMaterial({ color: 0x163c4d, roughness: 0.55 });
+    const cloakMat = new THREE.MeshStandardMaterial({ color: 0x225d66, roughness: 0.52 });
+    const robeLower = new THREE.Mesh(new THREE.ConeGeometry(0.52, 0.92, 8), tunicMat);
+    robeLower.position.y = 0.44;
+    riderGroup.add(robeLower);
+
+    const torsoUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.36, 0.72, 8), cloakMat);
+    torsoUpper.position.y = 1.02;
+    riderGroup.add(torsoUpper);
+
+    // Gold sash & shoulder mantle
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.12, 8), goldMat);
+    belt.position.y = 0.78;
+    const mantle = new THREE.Mesh(new THREE.ConeGeometry(0.54, 0.34, 8), crimsonMat);
+    mantle.position.y = 1.24;
+    riderGroup.add(belt, mantle);
+
+    // Courier Scroll Pack on Rider's Back (clear iconic courier silhouette!)
+    const scrollPack = new THREE.Group();
+    scrollPack.position.set(0, 1.02, 0.36);
+    const packBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.56, 0.24),
+      new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.75 })
+    );
+    const packScroll = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.11, 0.74, 8),
+      new THREE.MeshStandardMaterial({ color: 0xf7ebd0, emissive: 0x3b2a0f, roughness: 0.5 })
+    );
+    packScroll.rotation.z = Math.PI / 2.2;
+    packScroll.position.set(0, 0.26, 0.04);
+    scrollPack.add(packBody, packScroll);
+    riderGroup.add(scrollPack);
+
+    // Rider Arms holding forward reins
+    [-1, 1].forEach((side) => {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.68, 6), tunicMat);
+      arm.position.set(side * 0.34, 1.02, -0.25);
+      arm.rotation.x = 0.95;
+      arm.rotation.z = side * 0.22;
+      riderGroup.add(arm);
+    });
+
+    // Rider Head + Lacquered Conical Bamboo Hat (斗笠) with Gold Trim
+    const riderHead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xf5d6ba, roughness: 0.55 })
+    );
+    riderHead.position.y = 1.50;
+    riderGroup.add(riderHead);
+
+    const hatBrim = new THREE.Mesh(
+      new THREE.ConeGeometry(0.68, 0.26, 14),
+      new THREE.MeshStandardMaterial({ color: 0x1a282e, roughness: 0.5 })
+    );
+    hatBrim.position.y = 1.68;
+    const hatGoldRim = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.035, 6, 18), goldMat);
+    hatGoldRim.rotation.x = Math.PI / 2;
+    hatGoldRim.position.y = 1.56;
+    riderGroup.add(hatBrim, hatGoldRim);
+
+    // Multi-segment billowing crimson-gold courier scarf
+    const scarf = new THREE.Group();
+    scarf.position.set(0.08, 1.26, 0.32);
+    const scarfA = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.06, 0.95), crimsonMat);
+    scarfA.position.set(0, 0, 0.45);
+    const scarfB = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.85), goldMat);
+    scarfB.position.set(0.06, -0.05, 1.25);
+    scarf.add(scarfA, scarfB);
+    riderGroup.add(scarf);
+    mountGroup.add(riderGroup);
+
+    // Ornate Floating Courier Lamp (天驿灯) + Warm PointLight
+    const lampGroup = new THREE.Group();
+    lampGroup.position.set(1.45, 3.45, -0.55);
+    const lampFrameTop = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.26, 6), goldMat);
+    lampFrameTop.position.y = 0.38;
+    const lampFrameBot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.14, 6), goldMat);
+    lampFrameBot.position.y = -0.34;
+    const lampCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.24, 0.56, 6),
+      new THREE.MeshBasicMaterial({ color: 0xfff0b8 })
+    );
+    const lampHalo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.68, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.34 })
+    );
+    const lampTassel = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.48, 5), crimsonMat);
+    lampTassel.position.y = -0.62;
+    const lampLight = new THREE.PointLight(0xffbc57, 5.2, 32);
+    lampGroup.add(lampFrameTop, lampFrameBot, lampCore, lampHalo, lampTassel, lampLight);
+    playerGroup.add(lampGroup);
+
+    /* ============================================================
+       7. QINGYUN SECT GATE (Distant Horizon Monument + Close-Up Finish Gate)
+       ============================================================ */
+    function buildQingyunGateMesh(isDistant = false) {
+      const g = new THREE.Group();
+      const sMat = new THREE.MeshStandardMaterial({
+        color: isDistant ? 0x5c969c : 0x4b7f87,
+        emissive: isDistant ? 0x16383e : 0x0b1f24,
+        roughness: 0.62,
+        fog: !isDistant
+      });
+      const rMat = new THREE.MeshStandardMaterial({
+        color: isDistant ? 0x265463 : 0x1d4754,
+        emissive: 0x0b2129,
+        roughness: 0.55,
+        fog: !isDistant
+      });
+      const gMat = new THREE.MeshStandardMaterial({
+        color: 0xf7cf74,
+        emissive: 0x7a4e10,
+        metalness: 0.5,
+        roughness: 0.3,
+        fog: !isDistant
+      });
+
+      // 4 Grand Jade-Stone Pillars (2 tall inner, 2 outer)
+      [-11.5, 11.5].forEach((px) => {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.5, 20, 8), sMat);
+        p.position.set(px, 10, 0);
+        g.add(p);
+      });
+      [-18.5, 18.5].forEach((px) => {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 14, 8), sMat);
+        p.position.set(px, 7, 0);
+        g.add(p);
+      });
+
+      // Lower & Upper Crossbeams
+      const beam1 = new THREE.Mesh(new THREE.BoxGeometry(40, 2.2, 3.0), rMat);
+      beam1.position.set(0, 14.2, 0);
+      const beam2 = new THREE.Mesh(new THREE.BoxGeometry(27, 2.6, 3.4), rMat);
+      beam2.position.set(0, 19.6, 0);
+      g.add(beam1, beam2);
+
+      // Tiered Upturned Roof Eaves (Chinese Paifang silhouette)
+      const lowerEave = new THREE.Mesh(new THREE.BoxGeometry(44, 1.2, 5.2), gMat);
+      lowerEave.position.set(0, 15.6, 0);
+      const upperEave = new THREE.Mesh(new THREE.BoxGeometry(33, 1.5, 6.2), gMat);
+      upperEave.position.set(0, 21.5, 0);
+      const ridgeTop = new THREE.Mesh(new THREE.ConeGeometry(8.5, 4.2, 4), rMat);
+      ridgeTop.rotation.y = Math.PI / 4;
+      ridgeTop.scale.set(2.2, 1, 0.7);
+      ridgeTop.position.set(0, 24.2, 0);
+      g.add(lowerEave, upperEave, ridgeTop);
+
+      // Radiant Golden Sect Plaque ("青云宗")
+      const plaque = new THREE.Mesh(
+        new THREE.BoxGeometry(8.8, 2.8, 0.8),
+        new THREE.MeshBasicMaterial({ color: 0xffe9a3, fog: !isDistant })
+      );
+      plaque.position.set(0, 17.8, 1.8);
+      g.add(plaque);
+
+      // Tall Golden Sky Beacon Beam above the gate so it reads from afar
+      const beacon = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.4, 5.2, 95, 10, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0xffe394,
+          transparent: true,
+          opacity: isDistant ? 0.24 : 0.16,
+          side: THREE.DoubleSide,
+          fog: false,
+          depthWrite: false
+        })
+      );
+      beacon.position.set(0, 62, 0);
+      g.add(beacon);
+
+      return g;
+    }
+
+    // Close-up physical Qingyun Sect Gate at finish line
+    const gateGroup = buildQingyunGateMesh(false);
+    const gateLight = new THREE.PointLight(0xffdc7a, 6, 55);
+    gateLight.position.set(0, 14, 5);
+    gateGroup.add(gateLight);
+    gateGroup.visible = false;
+    scene.add(gateGroup);
+
+    // Distant Horizon Monument Gate (always visible far ahead on the skyline until close!)
+    const distantGateGroup = buildQingyunGateMesh(true);
+    distantGateGroup.scale.set(2.15, 2.15, 2.15);
+    distantGateGroup.position.set(0, 12, -410);
+    scene.add(distantGateGroup);
+
+    /* ============================================================
+       8. DYNAMIC RACE ENTITIES (Oil, Xinli, Chests, Storm Walls, Chasers, Rival)
+       ============================================================ */
+    const entityGroup = new THREE.Group();
+    scene.add(entityGroup);
+    let entities = [];
+    let nextSpawnZ = -65;
+
+    function clearEntities() {
+      entities.forEach(e => entityGroup.remove(e.mesh));
+      entities = [];
+      nextSpawnZ = -65;
+    }
+
+    function spawnOilOrb(x, z) {
+      const g = new THREE.Group();
+      const core = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.65, 1),
+        new THREE.MeshBasicMaterial({ color: 0xffd66b })
+      );
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.08, 6, 16),
+        new THREE.MeshBasicMaterial({ color: 0xff9d2e })
+      );
+      g.add(core, ring);
+      g.position.set(x, 1.65, z);
+      entityGroup.add(g);
+      entities.push({ type: 'oil', mesh: g, x, y: 1.65, z, radius: 1.45, hit: false });
+    }
+
+    function spawnXinliScroll(x, z) {
+      const g = new THREE.Group();
+      const scroll = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.28, 1.35, 8),
+        new THREE.MeshStandardMaterial({ color: 0x6ff5d8, emissive: 0x166b5c })
+      );
+      scroll.rotation.z = Math.PI / 4;
+      g.add(scroll);
+      g.position.set(x, 1.75, z);
+      entityGroup.add(g);
+      entities.push({ type: 'xinli', mesh: g, x, y: 1.75, z, radius: 1.45, hit: false });
+    }
+
+    function spawnChest(x, z) {
+      const g = new THREE.Group();
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 1.15, 1.15),
+        new THREE.MeshStandardMaterial({ color: 0xc28127, emissive: 0x522e04, metalness: 0.5, roughness: 0.3 })
+      );
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.3, 1.24), goldMat);
+      lid.position.y = 0.62;
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.9, 9, 8, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffe285, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+      );
+      beam.position.y = 4.5;
+      g.add(box, lid, beam);
+      g.position.set(x, 0.75, z);
+      entityGroup.add(g);
+      entities.push({ type: 'chest', mesh: g, x, y: 1.0, z, radius: 1.75, hit: false });
+    }
+
+    function spawnStormWall(x, z, lowJumpable = false) {
+      const g = new THREE.Group();
+      const h = lowJumpable ? 2.1 : 6.2;
+      const w = lowJumpable ? 8.2 : 5.4;
+      const wall = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, 1.3),
+        new THREE.MeshStandardMaterial({
+          color: 0x3b1f6e,
+          emissive: 0x5926b8,
+          emissiveIntensity: 0.9,
+          transparent: true,
+          opacity: 0.84
+        })
+      );
+      wall.position.y = h / 2;
+      const rim = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.3, 0.28, 1.45),
+        new THREE.MeshBasicMaterial({ color: 0xc59eff })
+      );
+      rim.position.y = h;
+      g.add(wall, rim);
+      g.position.set(x, 0, z);
+      entityGroup.add(g);
+      entities.push({ type: 'storm', mesh: g, x, z, halfW: w * 0.48, height: h, hit: false });
+    }
+
+    function spawnChaserBeast(x, z) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: 0x1c122e, emissive: 0x6224a8, roughness: 0.4 });
+      const body = new THREE.Mesh(new THREE.OctahedronGeometry(1.05, 0), mat);
+      body.scale.set(0.9, 0.85, 1.7);
+      const wL = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.9), mat);
+      wL.position.set(-1.3, 0.35, 0);
+      wL.rotation.z = 0.25;
+      const wR = wL.clone();
+      wR.position.x = 1.3;
+      wR.rotation.z = -0.25;
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff4b6e }));
+      eye.position.set(0, 0.15, 1.4);
+      g.add(body, wL, wR, eye);
+      g.position.set(x, 2.2, z);
+      entityGroup.add(g);
+      entities.push({
+        type: 'chaser',
+        mesh: g,
+        x, y: 2.2, z,
+        vx: (Math.random() > 0.5 ? 1 : -1) * 3.5,
+        radius: 1.55,
+        hit: false
+      });
+    }
+
+    function populateTrackAhead(playerZ) {
+      while (nextSpawnZ > playerZ - 260 && -nextSpawnZ < TRACK_LENGTH - 75) {
+        const progress = -nextSpawnZ / TRACK_LENGTH;
+        const laneXs = [-7.5, 0, 7.5];
+        const r = Math.random();
+
+        // Storm wall obstacle
+        if (r < 0.42 + progress * 0.16) {
+          const low = Math.random() < 0.38;
+          const x = laneXs[Math.floor(Math.random() * 3)];
+          spawnStormWall(x, nextSpawnZ, low);
+          // Place a helpful collectible in an open lane or above low wall
+          if (low) {
+            spawnXinliScroll(x, nextSpawnZ);
+          } else {
+            const safeX = laneXs.filter(lx => lx !== x)[Math.floor(Math.random() * 2)];
+            if (Math.random() < 0.55) spawnOilOrb(safeX, nextSpawnZ - 4);
+            else spawnXinliScroll(safeX, nextSpawnZ - 4);
+          }
+        } else if (r < 0.64) {
+          // Chaser beast (抢信异兽)
+          const x = (Math.random() - 0.5) * 14;
+          spawnChaserBeast(x, nextSpawnZ);
+          spawnOilOrb(-x * 0.6, nextSpawnZ - 6);
+        } else if (r < 0.78) {
+          // Secret Realm Chest (秘境宝箱)
+          const x = laneXs[Math.floor(Math.random() * 3)];
+          spawnChest(x, nextSpawnZ);
+        } else {
+          // Scenic line of oil + xinli
+          const x = laneXs[Math.floor(Math.random() * 3)];
+          spawnOilOrb(x, nextSpawnZ);
+          spawnXinliScroll(x, nextSpawnZ - 8);
+          spawnXinliScroll(x, nextSpawnZ - 16);
+        }
+
+        nextSpawnZ -= (26 + Math.random() * 14 - progress * 5);
+      }
+    }
+
+    /* ============================================================
+       9. UI HELPERS & SCREEN MANAGEMENT
+       ============================================================ */
+    const screens = {
+      title: document.getElementById('screen-title'),
+      chapter: document.getElementById('screen-chapter'),
+      dialogue: document.getElementById('screen-dialogue'),
+      gacha: document.getElementById('screen-gacha'),
+      settlement: document.getElementById('screen-settlement'),
+      cliffhanger: document.getElementById('screen-cliffhanger'),
+      pause: document.getElementById('screen-pause'),
+      fail: document.getElementById('screen-fail')
+    };
+    const hudEl = document.getElementById('hud');
+    const touchControlsEl = document.getElementById('touch-controls');
+    const toastEl = document.getElementById('race-toast');
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1450);
+    }
+
+    function setScreen(name) {
+      Object.entries(screens).forEach(([k, el]) => {
+        el.classList.toggle('active', k === name);
+      });
+      hudEl.classList.toggle('active', name === 'race');
+      touchControlsEl.classList.toggle('race-active', name === 'race');
+    }
+
+    function updateSaveBadge() {
+      const s = loadSave();
+      const badge = document.getElementById('save-badge');
+      if (s.bestRank) {
+        badge.textContent = `本地存档 · 最高评价：${s.bestRank} 级 · 已契约异兽：${(s.beasts || []).join(' / ') || '老驳'}`;
+      } else {
+        badge.textContent = '';
+      }
+    }
+    updateSaveBadge();
+
+    function syncToggleLabels() {
+      const dTxt = `弹幕：${danmakuEnabled ? '开' : '关'}`;
+      const sTxt = `音效：${sound.enabled ? '开' : '关'}`;
+      document.getElementById('btn-hud-danmaku').textContent = dTxt;
+      document.getElementById('btn-title-danmaku').textContent = dTxt;
+      document.getElementById('btn-hud-sound').textContent = sTxt;
+      document.getElementById('btn-title-sound').textContent = sTxt;
+      if (!danmakuEnabled) danmakuLayer.innerHTML = '';
+    }
+
+    /* ============================================================
+       10. DIALOGUE & CHAPTER FLOW CONTROLLER
+       ============================================================ */
+    const speakerNameEl = document.getElementById('speaker-name');
+    const speakerFactionEl = document.getElementById('speaker-faction');
+    const dialogueTextEl = document.getElementById('dialogue-text');
+    const dialogueProgressEl = document.getElementById('dialogue-progress');
+    const choiceListEl = document.getElementById('choice-list');
+    const dialogueBoxEl = document.getElementById('dialogue-box');
+
+    function startDialogue(lines, onDone) {
+      state.dialogueQueue = lines;
+      state.dialogueIdx = 0;
+      state.dialogueOnDone = onDone;
+      choiceListEl.style.display = 'none';
+      choiceListEl.innerHTML = '';
+      setScreen('dialogue');
+      renderDialogueLine();
+    }
+
+    function renderDialogueLine() {
+      const line = state.dialogueQueue[state.dialogueIdx];
+      if (!line) {
+        const cb = state.dialogueOnDone;
+        state.dialogueOnDone = null;
+        if (cb) cb();
+        return;
+      }
+      speakerNameEl.textContent = line.speaker;
+      speakerFactionEl.textContent = line.faction || '';
+      dialogueTextEl.textContent = line.text;
+      dialogueProgressEl.textContent = `${state.dialogueIdx + 1} / ${state.dialogueQueue.length}`;
+
+      if (line.danmaku) burstDanmaku(line.danmaku, 'jade', 420);
+
+      if (line.isChoice) {
+        choiceListEl.innerHTML = '';
+        SLAP_CHOICES.forEach((c) => {
+          const b = document.createElement('button');
+          b.className = 'choice-btn';
+          b.innerHTML = `<span class="choice-tag">${c.tag}</span>${c.text}`;
+          b.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            sound.playSlap();
+            state.shuang += c.shuang;
+            state.choicePicked = c;
+            choiceListEl.style.display = 'none';
+            burstDanmaku(c.danmaku, 'gold', 230);
+            state.dialogueQueue = [
+              { speaker: c.replySpeaker, faction: c.replyFaction, text: c.reply },
+              {
+                speaker: '驿灯器灵',
+                faction: '天驿签到奖励',
+                text: '【第一封信送达青云宗！爽度大幅提升！】获得「上古异兽蛋 × 1」，请立即前往孵化祭坛缔结契约！'
+              }
+            ];
+            state.dialogueIdx = 0;
+            renderDialogueLine();
+          });
+          choiceListEl.appendChild(b);
+        });
+        choiceListEl.style.display = 'flex';
+      } else {
+        choiceListEl.style.display = 'none';
+      }
+    }
+
+    function advanceDialogue() {
+      const line = state.dialogueQueue[state.dialogueIdx];
+      if (line && line.isChoice) return; // Wait for choice click
+      sound.playClick();
+      state.dialogueIdx++;
+      renderDialogueLine();
+    }
+
+    dialogueBoxEl.addEventListener('click', advanceDialogue);
+    document.getElementById('btn-dialogue-skip').addEventListener('click', (e) => {
+      e.stopPropagation();
+      sound.playClick();
+      const hasChoice = state.dialogueQueue.findIndex(l => l.isChoice);
+      if (hasChoice >= 0 && state.dialogueIdx < hasChoice) {
+        state.dialogueIdx = hasChoice;
+        renderDialogueLine();
+      } else if (!(state.dialogueQueue[state.dialogueIdx] && state.dialogueQueue[state.dialogueIdx].isChoice)) {
+        const cb = state.dialogueOnDone;
+        state.dialogueOnDone = null;
+        if (cb) cb();
+      }
+    });
+
+    function startChapter1() {
+      sound.unlock();
+      sound.playBell(392.0, 1.1, 0.14);
+      state.phase = 'chapter';
+      state.drawnBeasts = [];
+      state.firstDrawDone = false;
+      state.choicePicked = null;
+      resetWorldPositions();
+      clearEntities();
+      gateGroup.visible = false;
+      setScreen('chapter');
+      spawnDanmaku('《山海驿站：最后一封信》第一章开启！', 'gold');
+
+      setTimeout(() => {
+        if (state.phase !== 'chapter') return;
+        state.phase = 'hook';
+        startDialogue(HOOK_DIALOGUES, () => {
+          beginRace();
+        });
+      }, 2600);
+    }
+
+    function resetWorldPositions() {
+      roadSegments.forEach((seg, i) => {
+        seg.position.z = -i * ROAD_SEG_LEN + 40;
+      });
+      mountains.forEach((m, i) => {
+        m.position.z = -(i / mountains.length) * 520 + 40;
+      });
+      peachTrees.forEach((t, i) => {
+        t.position.z = -i * 19 + 20;
+      });
+      clouds.forEach((c, i) => {
+        c.position.z = -(i / clouds.length) * 500 + 20;
+      });
+      skyDome.position.z = 0;
+      sunGroup.position.z = -420;
+      stormWallGroup.position.z = 0;
+      floatingIslandsGroup.position.z = 0;
+      riverGroup.position.z = 0;
+      distantGateGroup.visible = true;
+      distantGateGroup.position.set(0, 12, -410);
+      distantGateGroup.scale.set(2.15, 2.15, 2.15);
+      speedLinesGroup.position.z = 0;
+      playerGroup.position.set(0, 0, 0);
+      camera.position.set(0, 5.8, 11.4);
+      camera.fov = 62;
+      camera.updateProjectionMatrix();
+    }
+
+    function beginRace() {
+      state.phase = 'race';
+      state.oil = 100;
+      state.boost = 100;
+      state.xinli = 60;
+      state.chests = 0;
+      state.shuang = 20;
+      state.distance = 0;
+      state.speed = 28;
+      state.raceElapsed = 0;
+      state.playerX = 0;
+      state.playerY = 0;
+      state.playerVy = 0;
+      state.isGrounded = true;
+      state.isGliding = false;
+      state.isBoosting = false;
+      state.invulnTimer = 0;
+      state.shakeTimer = 0;
+      state.ambientDanmakuTimer = 1.6;
+      resetWorldPositions();
+      clearEntities();
+      populateTrackAhead(0);
+
+      gateGroup.visible = true;
+      gateGroup.position.set(0, 0, -TRACK_LENGTH);
+
+      setScreen('race');
+      showToast('启程！将第一封信送往青云宗山门');
+      // Immediately visible lively danmaku during play
+      spawnDanmaku('青绿山海绝美！桃花瓣飘起来了！', 'jade', 0.28);
+      spawnDanmaku('冲冲冲！骑异兽直闯青云宗山门！', 'gold', 0.14);
+      spawnDanmaku('远处风暴墙和浮空仙岛压迫感拉满！', '', 0.04);
+      setTimeout(() => {
+        if (state.phase === 'race') spawnDanmaku('记得捡灯油，按空格跳跃滑翔、Shift疾驰！', 'jade');
+      }, 900);
+    }
+
+    function arriveAtGate() {
+      state.phase = 'arrival';
+      sound.setWind(0);
+      sound.playSlap();
+      showToast('抵达青云宗山门！');
+      startDialogue(ARRIVAL_DIALOGUES, () => {
+        openGachaScreen();
+      });
+    }
+
+    /* ============================================================
+       11. GACHA EGG DRAW (First draw scripted SSR 鲲鹏团子)
+       ============================================================ */
+    const eggVisual = document.getElementById('egg-visual');
+    const gachaResult = document.getElementById('gacha-result');
+    const btnDrawEgg = document.getElementById('btn-draw-egg');
+    const btnDrawMore = document.getElementById('btn-draw-more');
+    const btnToSettlement = document.getElementById('btn-to-settlement');
+    let gachaBusy = false;
+
+    function openGachaScreen() {
+      state.phase = 'gacha';
+      document.getElementById('gacha-xinli').textContent = Math.floor(state.xinli);
+      gachaResult.classList.remove('show');
+      eggVisual.className = 'egg-visual';
+      btnDrawEgg.style.display = 'inline-block';
+      btnDrawMore.style.display = 'none';
+      btnToSettlement.style.display = 'none';
+      setScreen('gacha');
+      spawnDanmaku('异兽蛋来了！祝主播一发入魂 SSR！', 'gold');
+    }
+
+    function performEggDraw(isExtra = false) {
+      if (gachaBusy) return;
+      if (isExtra) {
+        if (state.xinli < 100) {
+          showToast('信力不足 100！');
+          return;
+        }
+        state.xinli -= 100;
+        document.getElementById('gacha-xinli').textContent = Math.floor(state.xinli);
+      }
+
+      gachaBusy = true;
+      btnDrawEgg.style.display = 'none';
+      btnDrawMore.style.display = 'none';
+      gachaResult.classList.remove('show');
+      eggVisual.className = 'egg-visual shaking';
+      sound.playBell(440, 0.5, 0.12);
+      setTimeout(() => sound.playBell(587.33, 0.5, 0.12), 260);
+
+      // Scripted first draw: SSR 鲲鹏团子! Subsequent draws: weighted N / SR / SSR
+      let picked;
+      if (!state.firstDrawDone) {
+        state.firstDrawDone = true;
+        picked = BEAST_POOL.SSR;
+      } else {
+        const roll = Math.random();
+        picked = roll < 0.18 ? BEAST_POOL.SSR : (roll < 0.58 ? BEAST_POOL.SR : BEAST_POOL.N);
+      }
+
+      setTimeout(() => {
+        eggVisual.classList.remove('shaking');
+        if (picked.rarity === 'SSR') {
+          eggVisual.classList.add('ssr-glow');
+          sound.playSSR();
+          state.shuang += 50;
+          burstDanmaku([
+            '金光！！SSR 鲲鹏·团子！！',
+            '天呐！团子居然是风暴源头幼体？！',
+            '骑鲲鹏镇压青云宗，爽翻了666666'
+          ], 'gold', 260);
+        } else if (picked.rarity === 'SR') {
+          eggVisual.classList.add('sr-glow');
+          sound.playCollect('chest');
+          burstDanmaku(['紫光！SR 九尾狐小九真身契约！', '青丘公主给面子了！'], 'storm', 280);
+        } else {
+          sound.playCollect('oil');
+          spawnDanmaku('N 卡老驳进化印记，未来可进化麒麟！', 'jade');
+        }
+
+        if (!state.drawnBeasts.includes(`${picked.rarity} ${picked.name}`)) {
+          state.drawnBeasts.push(`${picked.rarity} ${picked.name}`);
+        }
+
+        const badge = document.getElementById('gacha-rarity');
+        badge.className = `rarity-badge rarity-${picked.rarity}`;
+        badge.textContent = picked.rarity === 'SSR' ? 'SSR · 绝世异兽' : (picked.rarity === 'SR' ? 'SR · 灵魅异兽' : 'N · 山海古兽');
+        document.getElementById('gacha-beast-name').textContent = picked.name;
+        document.getElementById('gacha-beast-desc').textContent = picked.desc;
+        gachaResult.classList.add('show');
+
+        btnToSettlement.style.display = 'inline-block';
+        if (state.xinli >= 100) btnDrawMore.style.display = 'inline-block';
+        gachaBusy = false;
+      }, 1050);
+    }
+
+    btnDrawEgg.addEventListener('click', () => performEggDraw(false));
+    btnDrawMore.addEventListener('click', () => performEggDraw(true));
+    btnToSettlement.addEventListener('click', openSettlement);
+
+    /* ============================================================
+       12. SETTLEMENT & CLIFFHANGER
+       ============================================================ */
+    function openSettlement() {
+      state.phase = 'settlement';
+      sound.playCollect('chest');
+      const sec = Math.floor(state.raceElapsed);
+      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+      const ss = String(sec % 60).padStart(2, '0');
+      const oilPct = Math.round(state.oil);
+      const totalShuang = Math.round(state.shuang + oilPct * 0.4 + state.chests * 20);
+      const rank = totalShuang >= 175 ? 'S' : (totalShuang >= 120 ? 'A' : 'B');
+
+      document.getElementById('settle-rank').textContent = rank;
+      document.getElementById('settle-time').textContent = `${mm}:${ss}`;
+      document.getElementById('settle-oil').textContent = `${oilPct}%`;
+      document.getElementById('settle-xinli').textContent = `${Math.floor(state.xinli)} / ${state.chests}箱`;
+      document.getElementById('settle-shuang').textContent = `${rank} 级 (${totalShuang})`;
+      document.getElementById('settle-beasts').textContent = state.drawnBeasts.join('、') || 'SSR 鲲鹏·团子';
+      document.getElementById('settle-comment').textContent =
+        rank === 'S' ? '御风破障、当众打脸青云长老、一发入魂 SSR 鲲鹏，堪称天驿传说！' :
+        rank === 'A' ? '稳渡风暴墙，信件安然送达，山海驿站威名初显！' :
+        '险象环生送达第一封信，驿灯不灭，来日再战！';
+
+      const prev = loadSave();
+      const rankOrder = { S: 3, A: 2, B: 1 };
+      const bestRank = (!prev.bestRank || rankOrder[rank] > rankOrder[prev.bestRank]) ? rank : prev.bestRank;
+      const mergedBeasts = Array.from(new Set([...(prev.beasts || []), ...state.drawnBeasts]));
+      writeSave({ bestRank, beasts: mergedBeasts, lastPlayed: Date.now() });
+      updateSaveBadge();
+
+      setScreen('settlement');
+    }
+
+    document.getElementById('btn-to-cliffhanger').addEventListener('click', () => {
+      state.phase = 'cliffhanger';
+      sound.playBell(261.63, 1.8, 0.14);
+      setScreen('cliffhanger');
+      spawnDanmaku('卡点断章？！作者快更第二章！！', 'gold');
+    });
+
+    /* ============================================================
+       13. INPUT & BUTTON WIRING
+       ============================================================ */
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') state.keys.left = true;
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') state.keys.right = true;
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') state.keys.up = true;
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') state.keys.down = true;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') state.keys.boost = true;
+
+      if (e.code === 'Space') {
+        if (state.phase === 'hook' || state.phase === 'arrival') {
+          e.preventDefault();
+          advanceDialogue();
+          return;
+        }
+        if (state.phase === 'race') {
+          e.preventDefault();
+          if (!state.keys.jump && state.isGrounded) {
+            state.playerVy = 14.5;
+            state.isGrounded = false;
+            sound.playJump();
+          }
+          state.keys.jump = true;
+        }
+      }
+
+      if (e.code === 'Enter' && (state.phase === 'hook' || state.phase === 'arrival')) {
+        advanceDialogue();
+      }
+      if ((e.code === 'KeyP' || e.code === 'Escape') && (state.phase === 'race' || state.phase === 'pause')) {
+        togglePause();
+      }
+      if (e.code === 'KeyB') {
+        danmakuEnabled = !danmakuEnabled;
+        syncToggleLabels();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') state.keys.left = false;
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') state.keys.right = false;
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') state.keys.up = false;
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') state.keys.down = false;
+      if (e.code === 'Space') state.keys.jump = false;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') state.keys.boost = false;
+    });
+
+    function bindTouchBtn(id, onDown, onUp) {
+      const el = document.getElementById(id);
+      const start = (e) => { e.preventDefault(); sound.unlock(); onDown(); };
+      const end = (e) => { e.preventDefault(); onUp(); };
+      el.addEventListener('pointerdown', start);
+      el.addEventListener('pointerup', end);
+      el.addEventListener('pointercancel', end);
+      el.addEventListener('pointerleave', end);
+    }
+    bindTouchBtn('touch-left', () => state.keys.left = true, () => state.keys.left = false);
+    bindTouchBtn('touch-right', () => state.keys.right = true, () => state.keys.right = false);
+    bindTouchBtn('touch-boost', () => state.keys.boost = true, () => state.keys.boost = false);
+    bindTouchBtn('touch-jump', () => {
+      if (state.phase === 'race' && state.isGrounded) {
+        state.playerVy = 14.5;
+        state.isGrounded = false;
+        sound.playJump();
+      }
+      state.keys.jump = true;
+    }, () => state.keys.jump = false);
+
+    function togglePause() {
+      if (state.phase === 'race') {
+        state.phase = 'pause';
+        sound.setWind(0);
+        setScreen('pause');
+      } else if (state.phase === 'pause') {
+        state.phase = 'race';
+        setScreen('race');
+      }
+    }
+
+    document.getElementById('btn-start').addEventListener('click', startChapter1);
+    document.getElementById('btn-hud-pause').addEventListener('click', togglePause);
+    document.getElementById('btn-resume').addEventListener('click', togglePause);
+    document.getElementById('btn-restart-race').addEventListener('click', beginRace);
+    document.getElementById('btn-retry-race').addEventListener('click', beginRace);
+    document.getElementById('btn-restart-all').addEventListener('click', startChapter1);
+
+    function goTitle() {
+      state.phase = 'title';
+      sound.setWind(0);
+      resetWorldPositions();
+      clearEntities();
+      gateGroup.visible = false;
+      setScreen('title');
+    }
+    document.getElementById('btn-pause-title').addEventListener('click', goTitle);
+    document.getElementById('btn-fail-title').addEventListener('click', goTitle);
+    document.getElementById('btn-back-title').addEventListener('click', goTitle);
+
+    const toggleDanmaku = () => { danmakuEnabled = !danmakuEnabled; syncToggleLabels(); };
+    const toggleSound = () => {
+      sound.enabled = !sound.enabled;
+      if (!sound.enabled) sound.setWind(0);
+      else sound.playClick();
+      syncToggleLabels();
+    };
+    document.getElementById('btn-hud-danmaku').addEventListener('click', toggleDanmaku);
+    document.getElementById('btn-title-danmaku').addEventListener('click', toggleDanmaku);
+    document.getElementById('btn-hud-sound').addEventListener('click', toggleSound);
+    document.getElementById('btn-title-sound').addEventListener('click', toggleSound);
+    document.getElementById('btn-hud-touch').addEventListener('click', () => {
+      touchControlsEl.classList.toggle('visible');
+    });
+
+    /* ============================================================
+       14. MAIN SIMULATION & RENDER LOOP
+       ============================================================ */
+    const oilFillEl = document.getElementById('oil-fill');
+    const oilTextEl = document.getElementById('oil-text');
+    const lanternIconEl = document.getElementById('lantern-icon');
+    const boostFillEl = document.getElementById('boost-fill');
+    const boostTextEl = document.getElementById('boost-text');
+    const xinliValEl = document.getElementById('xinli-val');
+    const chestValEl = document.getElementById('chest-val');
+    const shuangValEl = document.getElementById('shuang-val');
+    const distTextEl = document.getElementById('dist-text');
+    const progressFillEl = document.getElementById('progress-fill');
+    const progressMarkerEl = document.getElementById('progress-marker');
+    const speedValEl = document.getElementById('speed-val');
+    const stateBadgeEl = document.getElementById('state-badge');
+
+    let lastTime = performance.now();
+
+    function updateRace(dt, nowSec) {
+      state.raceElapsed += dt;
+
+      // Boost logic
+      const wantsBoost = state.keys.boost && state.boost > 4;
+      if (wantsBoost && !state.isBoosting) {
+        sound.playBoost();
+        if (Math.random() < 0.35) spawnDanmaku('疾驰拉满！666666！', 'gold');
+      }
+      state.isBoosting = wantsBoost;
+      if (state.isBoosting) {
+        state.boost = Math.max(0, state.boost - 34 * dt);
+      } else {
+        state.boost = Math.min(100, state.boost + 18 * dt);
+      }
+
+      // Forward speed
+      let targetSpeed = 28 + (state.distance / TRACK_LENGTH) * 8;
+      if (state.keys.up) targetSpeed += 5;
+      if (state.keys.down) targetSpeed -= 7;
+      if (state.isBoosting) targetSpeed += 17;
+      state.speed += (targetSpeed - state.speed) * Math.min(1, dt * 5);
+
+      // Lateral steering
+      const steerSpeed = 16.5;
+      let moveX = 0;
+      if (state.keys.left) moveX -= 1;
+      if (state.keys.right) moveX += 1;
+      state.playerX = Math.max(-LANE_LIMIT, Math.min(LANE_LIMIT, state.playerX + moveX * steerSpeed * dt));
+
+      // Jump & Glide physics
+      if (!state.isGrounded) {
+        state.isGliding = state.keys.jump && state.playerVy < 0;
+        const gravity = state.isGliding ? -9.5 : -32;
+        state.playerVy += gravity * dt;
+        if (state.isGliding && state.playerVy < -3.2) state.playerVy = -3.2;
+        state.playerY += state.playerVy * dt;
+        if (state.playerY <= 0) {
+          state.playerY = 0;
+          state.playerVy = 0;
+          state.isGrounded = true;
+          state.isGliding = false;
+        }
+      }
+
+      // Advance world
+      const dz = state.speed * dt;
+      state.distance += dz;
+      const playerZ = -state.distance;
+
+      // Lamp oil gentle consumption
+      state.oil = Math.max(0, state.oil - 1.05 * dt);
+      if (state.invulnTimer > 0) state.invulnTimer -= dt;
+      if (state.shakeTimer > 0) state.shakeTimer -= dt;
+
+      // Spawn entities ahead
+      populateTrackAhead(playerZ);
+
+      // Update entities & collisions
+      for (let i = entities.length - 1; i >= 0; i--) {
+        const e = entities[i];
+        if (e.z > playerZ + 22) {
+          entityGroup.remove(e.mesh);
+          entities.splice(i, 1);
+          continue;
+        }
+
+        if (e.type === 'oil' || e.type === 'xinli') {
+          e.mesh.rotation.y += dt * 2.4;
+          e.mesh.position.y = e.y + Math.sin(nowSec * 3.5 + e.z) * 0.25;
+        } else if (e.type === 'chest') {
+          e.mesh.rotation.y += dt * 1.1;
+        } else if (e.type === 'chaser') {
+          e.x += e.vx * dt;
+          if (Math.abs(e.x) > LANE_LIMIT - 1.5) e.vx *= -1;
+          e.z += 7.5 * dt; // swoops toward player
+          e.mesh.position.set(e.x, e.y + Math.sin(nowSec * 6 + i) * 0.45, e.z);
+        }
+
+        if (e.hit) continue;
+
+        const dx = Math.abs(state.playerX - e.x);
+        const dzDist = Math.abs(playerZ - e.z);
+
+        if (e.type === 'storm') {
+          if (dx < e.halfW + 0.85 && dzDist < 1.55 && state.playerY < e.height - 0.35) {
+            e.hit = true;
+            if (state.invulnTimer <= 0) {
+              state.oil = Math.max(0, state.oil - 22);
+              state.speed = Math.max(14, state.speed * 0.58);
+              state.invulnTimer = 1.1;
+              state.shakeTimer = 0.35;
+              sound.playHit();
+              showToast('撞上风暴墙！灯油 -22');
+              spawnDanmaku('就这？撞风暴墙了！快跳啊！', 'storm');
+            }
+          }
+        } else if (e.type === 'chaser') {
+          if (dx < e.radius + 0.7 && dzDist < 1.8 && Math.abs(state.playerY + 1.2 - e.y) < 1.9) {
+            e.hit = true;
+            if (state.invulnTimer <= 0) {
+              state.oil = Math.max(0, state.oil - 18);
+              state.invulnTimer = 1.0;
+              state.shakeTimer = 0.3;
+              sound.playHit();
+              showToast('遭抢信异兽袭扰！灯油 -18');
+              spawnDanmaku('风暴教的抢信异兽太阴了！快开疾驰甩开它！', 'storm');
+            }
+          }
+        } else {
+          // Collectibles
+          if (dx < e.radius + 0.9 && dzDist < 2.2 && Math.abs(state.playerY + 1.1 - e.y) < 2.4) {
+            e.hit = true;
+            entityGroup.remove(e.mesh);
+            entities.splice(i, 1);
+            if (e.type === 'oil') {
+              state.oil = Math.min(100, state.oil + 18);
+              sound.playCollect('oil');
+              showToast('拾取驿灯油 +18%');
+            } else if (e.type === 'xinli') {
+              state.xinli += 25;
+              sound.playCollect('xinli');
+            } else if (e.type === 'chest') {
+              state.xinli += 80;
+              state.oil = Math.min(100, state.oil + 14);
+              state.chests += 1;
+              state.shuang += 25;
+              sound.playCollect('chest');
+              showToast('抢到秘境宝箱！信力 +80');
+              burstDanmaku(['抢机缘成功！宗门弟子气哭了哈哈哈', '宝箱到手，抽卡稳了！'], 'gold', 240);
+            }
+          }
+        }
+      }
+
+      // Recycle road, mountains, peach trees & mist ribbons relative to playerZ
+      roadSegments.forEach((seg) => {
+        if (seg.position.z > playerZ + 55) {
+          seg.position.z -= ROAD_SEG_LEN * ROAD_SEG_COUNT;
+        }
+      });
+      mountains.forEach((m) => {
+        if (m.position.z > playerZ + 85) m.position.z -= 520;
+      });
+      peachTrees.forEach((t) => {
+        if (t.position.z > playerZ + 40) t.position.z -= 24 * 19;
+      });
+      clouds.forEach((c) => {
+        c.position.x += dt * 1.8;
+        if (c.position.x > 165) c.position.x = -165;
+        if (c.position.z > playerZ + 60) c.position.z -= 500;
+      });
+
+      // Keep sky, river, floating islands, distant gate & storm wall following player Z
+      skyDome.position.z = playerZ;
+      sunGroup.position.z = playerZ - 420;
+      stormWallGroup.position.z = playerZ;
+      floatingIslandsGroup.position.z = playerZ;
+      riverGroup.position.z = playerZ;
+      speedLinesGroup.position.set(state.playerX * 0.5, state.playerY * 0.4, playerZ);
+
+      // Distant horizon Qingyun Sect Gate grows as player nears, handing off smoothly to physical gate
+      const remDist = TRACK_LENGTH - state.distance;
+      if (remDist > 420) {
+        distantGateGroup.visible = true;
+        const approachT = state.distance / (TRACK_LENGTH - 420);
+        const s = 1.9 + approachT * 1.15;
+        distantGateGroup.scale.set(s, s, s);
+        distantGateGroup.position.set(0, 12 - approachT * 6, playerZ - 410 + approachT * 45);
+      } else {
+        distantGateGroup.visible = false;
+      }
+
+      // Update player transform & animation
+      playerGroup.position.set(state.playerX, state.playerY, playerZ);
+      mountGroup.rotation.z = -moveX * 0.24;
+      mountGroup.rotation.x = state.isGliding ? 0.14 : (state.isGrounded ? 0 : -0.18);
+
+      // Wind sound
+      sound.setWind((state.speed / 45) + (state.isGliding ? 0.3 : 0));
+
+      // Ambient reactive danmaku (lively cadence during play)
+      state.ambientDanmakuTimer -= dt;
+      if (state.ambientDanmakuTimer <= 0) {
+        state.ambientDanmakuTimer = 2.3 + Math.random() * 1.8;
+        const line = AMBIENT_DANMAKU[Math.floor(Math.random() * AMBIENT_DANMAKU.length)];
+        const stylePool = ['', 'jade', '', 'gold'];
+        spawnDanmaku(line, stylePool[Math.floor(Math.random() * stylePool.length)]);
+      }
+
+      // Check fail or finish
+      if (state.oil <= 0) {
+        state.phase = 'fail';
+        sound.setWind(0);
+        sound.playHit();
+        setScreen('fail');
+        spawnDanmaku('灯灭了！快重燃驿灯再来一局！', 'storm');
+        return;
+      }
+
+      if (state.distance >= TRACK_LENGTH) {
+        arriveAtGate();
+        return;
+      }
+
+      // Update HUD
+      const oilPct = Math.round(state.oil);
+      oilFillEl.style.width = oilPct + '%';
+      oilTextEl.textContent = oilPct + '%';
+      lanternIconEl.classList.toggle('low', oilPct < 30);
+
+      boostFillEl.style.width = Math.round(state.boost) + '%';
+      boostTextEl.textContent = Math.round(state.boost) + '%';
+
+      xinliValEl.textContent = Math.floor(state.xinli);
+      chestValEl.textContent = state.chests;
+      shuangValEl.textContent = Math.floor(state.shuang);
+
+      const rem = Math.max(0, Math.round(TRACK_LENGTH - state.distance));
+      const pct = Math.min(100, (state.distance / TRACK_LENGTH) * 100);
+      distTextEl.textContent = `距青云宗山门 ${rem} 丈`;
+      progressFillEl.style.width = pct + '%';
+      progressMarkerEl.style.left = pct + '%';
+
+      speedValEl.textContent = Math.round(state.speed * 3.6);
+      stateBadgeEl.textContent = state.isGliding ? '展翼滑翔中' : (state.isBoosting ? '御风疾驰！' : '稳健疾行');
+
+      // Dynamic speed-feel FOV + peripheral speed lines + heroic camera follow
+      const speedNorm = Math.max(0, Math.min(1, (state.speed - 24) / 28));
+      const targetFov = 62 + speedNorm * 8 + (state.isBoosting ? 10 : 0) + (state.isGliding ? 5 : 0);
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6.5);
+      camera.updateProjectionMatrix();
+
+      // Animate 3D speed lines opacity & rush
+      const targetLineOpacity = state.isBoosting ? 0.55 : (speedNorm * 0.22);
+      speedLineMat.opacity += (targetLineOpacity - speedLineMat.opacity) * Math.min(1, dt * 8);
+      speedLines.forEach((line) => {
+        line.position.z += (state.speed * 2.4) * dt;
+        if (line.position.z > 12) line.position.z = -58 - Math.random() * 18;
+      });
+
+      const shakeX = state.shakeTimer > 0 ? (Math.random() - 0.5) * 0.7 : 0;
+      const shakeY = state.shakeTimer > 0 ? (Math.random() - 0.5) * 0.5 : 0;
+      const boostPullback = state.isBoosting ? 1.4 : 0;
+      camera.position.lerp(
+        new THREE.Vector3(state.playerX * 0.62 + shakeX, 5.7 + state.playerY * 0.52 + shakeY, playerZ + 11.2 + boostPullback),
+        Math.min(1, dt * 7.5)
+      );
+      camera.lookAt(state.playerX * 0.32, 2.75 + state.playerY * 0.38, playerZ - 22);
+    }
+
+    function animateWorldAtmosphere(dt, nowSec) {
+      // River shimmer & scroll
+      riverTex.offset.y -= dt * (state.phase === 'race' ? 0.45 : 0.14);
+
+      // Storm wall swirling texture, rotating vortex rings & jagged lightning flash
+      stormTex.offset.x += dt * 0.05;
+      stormTex.offset.y -= dt * 0.08;
+      stormRings.forEach((ring, idx) => {
+        ring.rotation.z += dt * (idx % 2 === 0 ? 0.25 : -0.18);
+      });
+      const flash = Math.max(0, Math.sin(nowSec * 6.1) * Math.sin(nowSec * 17.3) - 0.55) * 2.2;
+      stormLightning.intensity = 2.4 + flash * 6.5;
+      boltMat.opacity = flash > 0.25 ? Math.min(0.95, flash) : 0;
+      if (flash > 0.25) {
+        lightningBolts.forEach((b, idx) => {
+          b.visible = ((Math.floor(nowSec * 12) + idx) % 2 === 0);
+        });
+      }
+
+      // Floating islands gentle bob
+      floatingIslands.forEach((isl) => {
+        isl.position.y = isl.userData.baseY + Math.sin(nowSec * 0.7 + isl.userData.phase) * 2.2;
+      });
+
+      // Peach blossom petals fluttering past player
+      const pPos = petalGeo.attributes.position;
+      const baseZ = state.phase === 'race' ? -state.distance : 0;
+      const petalForward = state.phase === 'race' ? (state.speed * 0.85) : 6.5;
+      for (let i = 0; i < PETAL_COUNT; i++) {
+        let px = pPos.getX(i) + Math.sin(nowSec * 1.8 + petalPhases[i]) * dt * 2.4;
+        let py = pPos.getY(i) - dt * (1.2 + (i % 3) * 0.35);
+        let pz = pPos.getZ(i) + petalForward * dt;
+
+        if (py < 0.2 || pz > baseZ + 20) {
+          px = (Math.random() - 0.5) * 58 + (state.phase === 'race' ? state.playerX * 0.5 : 0);
+          py = 10 + Math.random() * 14;
+          pz = baseZ - 25 - Math.random() * 95;
+        }
+        pPos.setXYZ(i, px, py, pz);
+      }
+      pPos.needsUpdate = true;
+    }
+
+    function animateBeast(nowSec) {
+      const stride = state.phase === 'race' ? state.speed * 0.44 : 4.5;
+      // Galloping articulated legs
+      legs.forEach((leg, idx) => {
+        const phase = idx < 2 ? 0 : Math.PI;
+        const side = idx % 2 === 0 ? 0 : 0.55;
+        leg.rotation.x = state.isGrounded ? Math.sin(nowSec * stride + phase + side) * 0.62 : -0.48;
+      });
+      // Grand wings sweep & spread wide during glide/boost
+      const wingAngle = state.isGliding
+        ? 0.05 + Math.sin(nowSec * 3.2) * 0.06
+        : Math.sin(nowSec * (state.isBoosting ? 13 : 6.5)) * 0.42 + 0.24;
+      leftWing.rotation.z = -wingAngle;
+      rightWing.rotation.z = wingAngle;
+
+      // 5 fierce flowing tails whip & undulate
+      tails.forEach((t, idx) => {
+        t.rotation.y = t.userData.baseYRot + Math.sin(nowSec * 6.5 + idx * 0.85) * 0.22;
+        t.rotation.x = Math.cos(nowSec * 5.2 + idx) * 0.09;
+      });
+      scarf.rotation.y = Math.sin(nowSec * 9.5) * 0.26;
+      scarf.rotation.x = Math.sin(nowSec * 7.2) * 0.08;
+
+      // Warm ornate courier lamp bobbing & pulse
+      lampGroup.position.y = 3.45 + Math.sin(nowSec * 3.4) * 0.18;
+      lampGroup.rotation.y = nowSec * 0.9;
+      lampLight.intensity = 4.6 + Math.sin(nowSec * 5.5) * 0.7;
+    }
+
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const nowSec = now * 0.001;
+
+      animateBeast(nowSec);
+      animateWorldAtmosphere(dt, nowSec);
+
+      if (state.phase === 'race') {
+        updateRace(dt, nowSec);
+      } else if (state.phase === 'arrival') {
+        // Dramatic orbit around rider at Qingyun Sect Gate
+        const playerZ = -TRACK_LENGTH;
+        distantGateGroup.visible = false;
+        playerGroup.position.set(0, 0, playerZ + 14);
+        const angle = nowSec * 0.32;
+        camera.position.set(Math.sin(angle) * 16, 6.8, playerZ + 14 + Math.cos(angle) * 16);
+        camera.lookAt(0, 4.8, playerZ + 2);
+      } else if (state.phase === 'title' || state.phase === 'chapter' || state.phase === 'hook') {
+        // Scenic live Qinglv Shanshui idle camera showing beast, stone road, floating islands & far gate
+        playerGroup.position.set(0, 0, 0);
+        speedLineMat.opacity = 0;
+        camera.position.set(Math.sin(nowSec * 0.22) * 5.2, 5.4 + Math.sin(nowSec * 0.4) * 0.35, 11.8);
+        camera.lookAt(0, 3.2, -24);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
