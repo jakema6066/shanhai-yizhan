@@ -1199,36 +1199,127 @@
     const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.5, 980);
     camera.position.set(0, 8.6, 16.5);
 
-    // --- Procedural Canvas Textures for dark cracked basalt, cloud-sea, storm, stele & vortex ---
-    function makeRoadTexture() {
-      const c = document.createElement('canvas');
-      c.width = 512; c.height = 512;
-      const ctx = c.getContext('2d');
-      // Dark blue-grey volcanic basalt base
-      ctx.fillStyle = '#111820';
-      ctx.fillRect(0, 0, 512, 512);
+    // --- Procedural PBR Canvas Textures (Diffuse + Normal + Roughness) & Storm PMREM Environment ---
+    function setSRGB(tex) {
+      if (tex && 'colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
 
-      // Irregular cracked basalt slabs (Voronoi-like / broken polygonal stone plates, NOT uniform pastel tiles)
+    function heightCanvasToNormalTexture(heightCanvas, strength = 2.4, repeatX = 1, repeatY = 1) {
+      const w = heightCanvas.width;
+      const h = heightCanvas.height;
+      const src = heightCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+      const normCanvas = document.createElement('canvas');
+      normCanvas.width = w;
+      normCanvas.height = h;
+      const nCtx = normCanvas.getContext('2d');
+      const dstImg = nCtx.createImageData(w, h);
+      const dst = dstImg.data;
+      const sample = (x, y) => {
+        const wx = (x + w) % w;
+        const wy = (y + h) % h;
+        return src[(wy * w + wx) * 4] / 255.0;
+      };
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const tl = sample(x - 1, y - 1), t = sample(x, y - 1), tr = sample(x + 1, y - 1);
+          const l  = sample(x - 1, y),                           r  = sample(x + 1, y);
+          const bl = sample(x - 1, y + 1), b = sample(x, y + 1), br = sample(x + 1, y + 1);
+          const dX = (tr + 2 * r + br) - (tl + 2 * l + bl);
+          const dY = (bl + 2 * b + br) - (tl + 2 * t + tr);
+          let nx = -dX * strength;
+          let ny = -dY * strength;
+          let nz = 1.0;
+          const invLen = 1.0 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+          const idx = (y * w + x) * 4;
+          dst[idx]     = Math.round((nx * invLen * 0.5 + 0.5) * 255);
+          dst[idx + 1] = Math.round((ny * invLen * 0.5 + 0.5) * 255);
+          dst[idx + 2] = Math.round((nz * invLen * 0.5 + 0.5) * 255);
+          dst[idx + 3] = 255;
+        }
+      }
+      nCtx.putImageData(dstImg, 0, 0);
+      const tex = new THREE.CanvasTexture(normCanvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      return tex;
+    }
+
+    function buildStormEnvironmentMap() {
+      const envCanvas = document.createElement('canvas');
+      envCanvas.width = 512;
+      envCanvas.height = 256;
+      const ctx = envCanvas.getContext('2d');
+      // Equirectangular storm sky gradient: brooding charcoal zenith -> silver-blue storm rift -> misty cloud sea bounce
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, 256);
+      skyGrad.addColorStop(0.00, '#0a121a');
+      skyGrad.addColorStop(0.28, '#1b2c3b');
+      skyGrad.addColorStop(0.47, '#587488');
+      skyGrad.addColorStop(0.54, '#8aa6b8');
+      skyGrad.addColorStop(0.66, '#394e5e');
+      skyGrad.addColorStop(1.00, '#101920');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, 512, 256);
+      // Cold silver-blue storm break highlight
+      const breakGlow = ctx.createRadialGradient(170, 108, 8, 170, 108, 115);
+      breakGlow.addColorStop(0, 'rgba(218, 236, 248, 0.85)');
+      breakGlow.addColorStop(0.5, 'rgba(130, 168, 192, 0.35)');
+      breakGlow.addColorStop(1, 'rgba(60, 88, 108, 0)');
+      ctx.fillStyle = breakGlow;
+      ctx.fillRect(0, 0, 512, 256);
+      // Subtle warm amber lantern bounce along lower horizon
+      const warmGlow = ctx.createRadialGradient(340, 152, 6, 340, 152, 85);
+      warmGlow.addColorStop(0, 'rgba(255, 184, 96, 0.55)');
+      warmGlow.addColorStop(0.5, 'rgba(196, 118, 44, 0.20)');
+      warmGlow.addColorStop(1, 'rgba(120, 72, 24, 0)');
+      ctx.fillStyle = warmGlow;
+      ctx.fillRect(0, 0, 512, 256);
+
+      const envTex = new THREE.CanvasTexture(envCanvas);
+      envTex.mapping = THREE.EquirectangularReflectionMapping;
+      setSRGB(envTex);
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+      const rt = pmrem.fromEquirectangular(envTex);
+      envTex.dispose();
+      pmrem.dispose();
+      return rt.texture;
+    }
+
+    scene.environment = buildStormEnvironmentMap();
+    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.85;
+
+    function makeRoadPBRTextures() {
+      const S = 512;
+      const c = document.createElement('canvas'); c.width = S; c.height = S;
+      const ctx = c.getContext('2d');
+      const hc = document.createElement('canvas'); hc.width = S; hc.height = S;
+      const hCtx = hc.getContext('2d');
+      const rc = document.createElement('canvas'); rc.width = S; rc.height = S;
+      const rCtx = rc.getContext('2d');
+
+      // Base crevice / deep mortar fill
+      ctx.fillStyle = '#0e151c'; ctx.fillRect(0, 0, S, S);
+      hCtx.fillStyle = '#141414'; hCtx.fillRect(0, 0, S, S);
+      rCtx.fillStyle = '#e8e8e8'; rCtx.fillRect(0, 0, S, S);
+
+      // Irregular weathered volcanic basalt flagstones (seamless vertical wrap)
       const seedCols = 5;
       const seedRows = 7;
-      const cellW = 512 / seedCols;
-      const cellH = 512 / seedRows;
+      const cellW = S / seedCols;
+      const cellH = S / seedRows;
       const pts = [];
       for (let r = 0; r <= seedRows; r++) {
         pts[r] = [];
         for (let col = 0; col <= seedCols; col++) {
-          const hash1 = Math.sin(r * 127.1 + col * 311.7) * 43758.5453;
-          const hash2 = Math.sin(r * 269.5 + col * 183.3) * 43758.5453;
-          const jx = ((hash1 - Math.floor(hash1)) - 0.5) * cellW * 0.52;
-          const jy = ((hash2 - Math.floor(hash2)) - 0.5) * cellH * 0.48;
-          // Keep vertical wrap seamless (r===0 and r===seedRows share same jitter)
           const wrapR = r === seedRows ? 0 : r;
-          const h1w = Math.sin(wrapR * 127.1 + col * 311.7) * 43758.5453;
-          const h2w = Math.sin(wrapR * 269.5 + col * 183.3) * 43758.5453;
-          const wx = ((h1w - Math.floor(h1w)) - 0.5) * cellW * 0.52;
-          const wy = ((h2w - Math.floor(h2w)) - 0.5) * cellH * 0.48;
+          const h1 = Math.sin(wrapR * 127.1 + col * 311.7) * 43758.5453;
+          const h2 = Math.sin(wrapR * 269.5 + col * 183.3) * 43758.5453;
+          const jx = ((h1 - Math.floor(h1)) - 0.5) * cellW * 0.48;
+          const jy = ((h2 - Math.floor(h2)) - 0.5) * cellH * 0.44;
           pts[r][col] = {
-            x: col * cellW + (col === 0 || col === seedCols ? 0 : (r === 0 || r === seedRows ? wx : jx)),
+            x: col * cellW + (col === 0 || col === seedCols ? 0 : jx),
             y: r * cellH + (r === 0 || r === seedRows ? 0 : jy)
           };
         }
@@ -1236,32 +1327,42 @@
 
       for (let r = 0; r < seedRows; r++) {
         for (let col = 0; col < seedCols; col++) {
-          const p00 = pts[r][col];
-          const p10 = pts[r][col + 1];
-          const p11 = pts[r + 1][col + 1];
-          const p01 = pts[r + 1][col];
+          const p00 = pts[r][col], p10 = pts[r][col + 1];
+          const p11 = pts[r + 1][col + 1], p01 = pts[r + 1][col];
+          const midX = (p00.x + p10.x + p11.x + p01.x) * 0.25;
+          const midY = (p00.y + p10.y + p11.y + p01.y) * 0.25;
 
-          const v = ((r * 29 + col * 47) % 13);
-          const baseR = 24 + v;
-          const baseG = 31 + v;
-          const baseB = 40 + Math.round(v * 1.25);
+          const v = ((r * 29 + col * 47) % 19);
+          const baseR = 36 + v;
+          const baseG = 45 + v;
+          const baseB = 55 + Math.round(v * 1.15);
+          const hVal = 188 + (v % 11) * 4;
+          // Center flagstones are worn smoother/damper (lower roughness); outer curbs rougher
+          const isCenter = (col >= 1 && col <= seedCols - 2);
+          const roughVal = isCenter ? (92 + (v % 9) * 8) : (165 + (v % 7) * 8);
 
-          ctx.beginPath();
-          ctx.moveTo(p00.x, p00.y);
-          ctx.lineTo(p10.x, p10.y);
-          ctx.lineTo(p11.x, p11.y);
-          ctx.lineTo(p01.x, p01.y);
-          ctx.closePath();
-          ctx.fillStyle = `rgb(${baseR}, ${baseG}, ${baseB})`;
+          const drawPoly = (targetCtx) => {
+            targetCtx.beginPath();
+            targetCtx.moveTo(p00.x, p00.y);
+            targetCtx.lineTo(p10.x, p10.y);
+            targetCtx.lineTo(p11.x, p11.y);
+            targetCtx.lineTo(p01.x, p01.y);
+            targetCtx.closePath();
+          };
+
+          // Diffuse slab + subtle gradient for weathered depth
+          drawPoly(ctx);
+          const slabGrad = ctx.createLinearGradient(p00.x, p00.y, p11.x, p11.y);
+          slabGrad.addColorStop(0, `rgb(${baseR + 10}, ${baseG + 12}, ${baseB + 14})`);
+          slabGrad.addColorStop(1, `rgb(${baseR - 6}, ${baseG - 6}, ${baseB - 5})`);
+          ctx.fillStyle = slabGrad;
           ctx.fill();
-
-          // Deep dark basalt fracture crevice
-          ctx.strokeStyle = '#060a0f';
-          ctx.lineWidth = 4.6;
+          ctx.strokeStyle = '#070b10';
+          ctx.lineWidth = 5.4;
           ctx.stroke();
 
-          // Crisp damp storm-lit bevel highlight along broken basalt slab edges
-          ctx.strokeStyle = 'rgba(148, 182, 204, 0.36)';
+          // Damp storm-lit bevel highlight
+          ctx.strokeStyle = 'rgba(164, 196, 218, 0.34)';
           ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.moveTo(p01.x + 2, p01.y - 2);
@@ -1269,23 +1370,49 @@
           ctx.lineTo(p10.x - 2, p10.y + 2);
           ctx.stroke();
 
-          // Internal jagged cracks across slabs
-          const midX = (p00.x + p10.x + p11.x + p01.x) * 0.25;
-          const midY = (p00.y + p10.y + p11.y + p01.y) * 0.25;
-          ctx.strokeStyle = 'rgba(3, 6, 9, 0.78)';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(p00.x + (p10.x - p00.x) * 0.4, p00.y + 4);
-          ctx.lineTo(midX + ((r % 2) ? 8 : -8), midY);
-          ctx.lineTo(p01.x + (p11.x - p01.x) * 0.65, p11.y - 4);
-          ctx.stroke();
+          // Height slab + beveled crevice
+          drawPoly(hCtx);
+          hCtx.fillStyle = `rgb(${hVal}, ${hVal}, ${hVal})`;
+          hCtx.fill();
+          hCtx.strokeStyle = '#686868';
+          hCtx.lineWidth = 7.5;
+          hCtx.stroke();
+          hCtx.strokeStyle = '#121212';
+          hCtx.lineWidth = 3.8;
+          hCtx.stroke();
 
-          // Subtle glowing amber/ember mineral cracks near edges & occasional center fractures
+          // Roughness slab + rough mortar
+          drawPoly(rCtx);
+          rCtx.fillStyle = `rgb(${roughVal}, ${roughVal}, ${roughVal})`;
+          rCtx.fill();
+          rCtx.strokeStyle = '#efefef';
+          rCtx.lineWidth = 5.5;
+          rCtx.stroke();
+
+          // Internal fractures on diffuse & height
+          [ctx, hCtx].forEach((tCtx, idx) => {
+            tCtx.strokeStyle = idx === 0 ? 'rgba(5, 9, 13, 0.78)' : '#282828';
+            tCtx.lineWidth = 1.8;
+            tCtx.beginPath();
+            tCtx.moveTo(p00.x + (p10.x - p00.x) * 0.38, p00.y + 4);
+            tCtx.lineTo(midX + ((r % 2) ? 9 : -9), midY);
+            tCtx.lineTo(p01.x + (p11.x - p01.x) * 0.64, p11.y - 4);
+            tCtx.stroke();
+          });
+
+          // Subtle moss / mineral weathering along outer slabs
+          if (col === 0 || col === seedCols - 1) {
+            ctx.fillStyle = 'rgba(34, 58, 52, 0.24)';
+            ctx.beginPath();
+            ctx.arc(midX, midY, 16, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // Subtle amber courier-rune mineral seams near borders
           if (col === 0 || col === seedCols - 1 || (r + col) % 4 === 0) {
             ctx.strokeStyle = (col === 0 || col === seedCols - 1)
-              ? 'rgba(235, 152, 54, 0.48)'
-              : 'rgba(196, 132, 52, 0.24)';
-            ctx.lineWidth = (col === 0 || col === seedCols - 1) ? 1.8 : 1.0;
+              ? 'rgba(235, 156, 58, 0.44)'
+              : 'rgba(186, 128, 56, 0.20)';
+            ctx.lineWidth = (col === 0 || col === seedCols - 1) ? 1.7 : 1.0;
             ctx.beginPath();
             ctx.moveTo(p00.x, p00.y);
             ctx.lineTo(midX, midY);
@@ -1295,43 +1422,225 @@
         }
       }
 
-      // Coarse volcanic basalt grain & damp storm sheen
-      for (let i = 0; i < 2400; i++) {
-        const gx = Math.random() * 512;
-        const gy = Math.random() * 512;
-        ctx.fillStyle = Math.random() > 0.60 ? 'rgba(138,168,188,0.12)' : 'rgba(4,8,12,0.32)';
-        ctx.fillRect(gx, gy, 1.5 + Math.random() * 2.5, 1.5 + Math.random() * 2.5);
+      // Fine volcanic basalt micro-grain & damp puddle variation across all 3 maps
+      for (let i = 0; i < 3600; i++) {
+        const gx = Math.random() * S;
+        const gy = Math.random() * S;
+        const sz = 1.2 + Math.random() * 2.8;
+        const bright = Math.random() > 0.56;
+        ctx.fillStyle = bright ? 'rgba(154,182,202,0.12)' : 'rgba(6,10,14,0.28)';
+        ctx.fillRect(gx, gy, sz, sz);
+        hCtx.fillStyle = bright ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.18)';
+        hCtx.fillRect(gx, gy, sz, sz);
+        rCtx.fillStyle = bright ? 'rgba(65,65,65,0.14)' : 'rgba(230,230,230,0.14)';
+        rCtx.fillRect(gx, gy, sz * 1.4, sz * 1.4);
       }
 
-      // Deep dark weathered cliff-shadow edges + warm glowing lantern-edge rune veins
+      // Damp rainwater sheen patches in center track (darker roughness = crisp specular reflection)
+      for (let p = 0; p < 14; p++) {
+        const px = 110 + Math.random() * 292;
+        const py = Math.random() * S;
+        const pr = 26 + Math.random() * 44;
+        const pg = rCtx.createRadialGradient(px, py, 4, px, py, pr);
+        pg.addColorStop(0, 'rgba(38, 38, 38, 0.65)');
+        pg.addColorStop(1, 'rgba(38, 38, 38, 0)');
+        rCtx.fillStyle = pg;
+        rCtx.beginPath();
+        rCtx.arc(px, py, pr, 0, Math.PI * 2);
+        rCtx.fill();
+      }
+
+      // Edge cliff ambient occlusion shadow
       const leftShadow = ctx.createLinearGradient(0, 0, 68, 0);
-      leftShadow.addColorStop(0, 'rgba(3, 6, 9, 0.92)');
-      leftShadow.addColorStop(1, 'rgba(3, 6, 9, 0)');
-      ctx.fillStyle = leftShadow;
-      ctx.fillRect(0, 0, 68, 512);
+      leftShadow.addColorStop(0, 'rgba(4, 7, 11, 0.88)');
+      leftShadow.addColorStop(1, 'rgba(4, 7, 11, 0)');
+      ctx.fillStyle = leftShadow; ctx.fillRect(0, 0, 68, S);
 
-      const rightShadow = ctx.createLinearGradient(512, 0, 444, 0);
-      rightShadow.addColorStop(0, 'rgba(3, 6, 9, 0.92)');
-      rightShadow.addColorStop(1, 'rgba(3, 6, 9, 0)');
-      ctx.fillStyle = rightShadow;
-      ctx.fillRect(444, 0, 68, 512);
+      const rightShadow = ctx.createLinearGradient(S, 0, S - 68, 0);
+      rightShadow.addColorStop(0, 'rgba(4, 7, 11, 0.88)');
+      rightShadow.addColorStop(1, 'rgba(4, 7, 11, 0)');
+      ctx.fillStyle = rightShadow; ctx.fillRect(S - 68, 0, 68, S);
 
-      // Broken ember-gold glowing crack veins along causeway borders
-      ctx.strokeStyle = 'rgba(245, 162, 58, 0.55)';
-      ctx.lineWidth = 2.4;
-      [34, 478].forEach((ex) => {
+      // Broken ember-gold glowing border veins
+      ctx.strokeStyle = 'rgba(245, 166, 62, 0.52)';
+      ctx.lineWidth = 2.2;
+      [34, S - 34].forEach((ex) => {
         ctx.beginPath();
         ctx.moveTo(ex, 0);
-        for (let y = 32; y <= 512; y += 32) {
-          ctx.lineTo(ex + Math.sin(y * 0.08 + ex) * 5.5, y);
+        for (let y = 32; y <= S; y += 32) {
+          ctx.lineTo(ex + Math.sin(y * 0.08 + ex) * 5.2, y);
         }
         ctx.stroke();
       });
 
-      const tex = new THREE.CanvasTexture(c);
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(1, 2);
+      const map = setSRGB(new THREE.CanvasTexture(c));
+      map.wrapS = THREE.RepeatWrapping; map.wrapT = THREE.RepeatWrapping; map.repeat.set(1, 2);
+      const normalMap = heightCanvasToNormalTexture(hc, 2.8, 1, 2);
+      const roughnessMap = new THREE.CanvasTexture(rc);
+      roughnessMap.wrapS = THREE.RepeatWrapping; roughnessMap.wrapT = THREE.RepeatWrapping; roughnessMap.repeat.set(1, 2);
+      return { map, normalMap, roughnessMap };
+    }
+
+    function makeRockPBRTextures() {
+      const S = 512;
+      const c = document.createElement('canvas'); c.width = S; c.height = S;
+      const ctx = c.getContext('2d');
+      const hc = document.createElement('canvas'); hc.width = S; hc.height = S;
+      const hCtx = hc.getContext('2d');
+      const rc = document.createElement('canvas'); rc.width = S; rc.height = S;
+      const rCtx = rc.getContext('2d');
+
+      ctx.fillStyle = '#1b262f'; ctx.fillRect(0, 0, S, S);
+      hCtx.fillStyle = '#7c7c7c'; hCtx.fillRect(0, 0, S, S);
+      rCtx.fillStyle = '#d4d4d4'; rCtx.fillRect(0, 0, S, S);
+
+      // Layered volcanic basalt strata bands + vertical cliff fissures
+      for (let band = 0; band < 42; band++) {
+        const y = (band / 42) * S;
+        const h = 8 + (band % 5) * 4;
+        const shade = 20 + (band * 17) % 24;
+        const hShade = 85 + (band * 29) % 110;
+        ctx.fillStyle = `rgba(${shade}, ${shade + 9}, ${shade + 15}, 0.55)`;
+        ctx.fillRect(0, y, S, h);
+        hCtx.fillStyle = `rgba(${hShade}, ${hShade}, ${hShade}, 0.45)`;
+        hCtx.fillRect(0, y, S, h);
+      }
+
+      // Craggy fractured rock faces & jagged striations
+      for (let i = 0; i < 160; i++) {
+        const x = Math.random() * S;
+        const y = Math.random() * S;
+        const w = 18 + Math.random() * 64;
+        const h = 10 + Math.random() * 38;
+        const light = i % 3 === 0;
+        ctx.fillStyle = light ? 'rgba(84, 106, 120, 0.24)' : 'rgba(8, 14, 19, 0.36)';
+        ctx.fillRect(x, y, w, h);
+        hCtx.fillStyle = light ? 'rgba(218, 218, 218, 0.32)' : 'rgba(24, 24, 24, 0.38)';
+        hCtx.fillRect(x, y, w, h);
+        rCtx.fillStyle = light ? 'rgba(155, 155, 155, 0.28)' : 'rgba(235, 235, 235, 0.28)';
+        rCtx.fillRect(x, y, w, h);
+      }
+
+      // Deep vertical cliff cracks & subtle mossy streaks
+      for (let k = 0; k < 28; k++) {
+        let cx = Math.random() * S;
+        let cy = Math.random() * S;
+        ctx.strokeStyle = 'rgba(4, 8, 12, 0.72)';
+        ctx.lineWidth = 1.5 + Math.random() * 2.4;
+        hCtx.strokeStyle = '#141414';
+        hCtx.lineWidth = ctx.lineWidth + 1;
+        ctx.beginPath(); hCtx.beginPath();
+        ctx.moveTo(cx, cy); hCtx.moveTo(cx, cy);
+        for (let s = 0; s < 6; s++) {
+          cx += (Math.random() - 0.5) * 26;
+          cy += 16 + Math.random() * 24;
+          ctx.lineTo(cx, cy); hCtx.lineTo(cx, cy);
+        }
+        ctx.stroke(); hCtx.stroke();
+      }
+      // Subtle moss & mineral specks
+      for (let m = 0; m < 1800; m++) {
+        const mx = Math.random() * S, my = Math.random() * S;
+        const sz = 1.5 + Math.random() * 3.0;
+        if (m % 9 === 0) {
+          ctx.fillStyle = 'rgba(38, 66, 56, 0.22)';
+        } else {
+          ctx.fillStyle = m % 2 === 0 ? 'rgba(130, 154, 170, 0.12)' : 'rgba(6, 10, 14, 0.24)';
+        }
+        ctx.fillRect(mx, my, sz, sz);
+        hCtx.fillStyle = m % 2 === 0 ? 'rgba(240,240,240,0.16)' : 'rgba(20,20,20,0.18)';
+        hCtx.fillRect(mx, my, sz, sz);
+      }
+
+      const map = setSRGB(new THREE.CanvasTexture(c));
+      map.wrapS = THREE.RepeatWrapping; map.wrapT = THREE.RepeatWrapping; map.repeat.set(2, 2);
+      const normalMap = heightCanvasToNormalTexture(hc, 2.6, 2, 2);
+      const roughnessMap = new THREE.CanvasTexture(rc);
+      roughnessMap.wrapS = THREE.RepeatWrapping; roughnessMap.wrapT = THREE.RepeatWrapping; roughnessMap.repeat.set(2, 2);
+      return { map, normalMap, roughnessMap };
+    }
+
+    function makePeachCanopyTexture() {
+      // Alpha-cutout painterly peach blossom branch & petal cluster card (matching world-epic dusty rose tones)
+      const S = 512;
+      const c = document.createElement('canvas'); c.width = S; c.height = S;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, S, S);
+
+      // Gnarled dark plum-bark inner branches radiating from bottom-center
+      ctx.strokeStyle = '#241418';
+      ctx.lineCap = 'round';
+      const branches = [
+        [[256, 480], [238, 355], [165, 255], [105, 195]],
+        [[256, 480], [272, 340], [348, 240], [412, 185]],
+        [[256, 440], [248, 290], [262, 175], [245, 115]],
+        [[215, 315], [140, 295], [82, 270]],
+        [[298, 305], [375, 285], [435, 258]]
+      ];
+      branches.forEach((pts, bi) => {
+        ctx.lineWidth = bi < 3 ? 11 : 6.5;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.stroke();
+      });
+
+      // Layered painterly blossom clusters: dark plum shadow base -> dusty rose midtone -> soft blush highlight
+      const clusterCenters = [
+        [256, 175, 118], [160, 225, 102], [352, 220, 104],
+        [108, 280, 82],  [404, 275, 84],  [215, 285, 86],
+        [305, 285, 84],  [256, 118, 80],  [180, 155, 76], [335, 155, 76]
+      ];
+      // Deterministic pseudo-random for crisp repeatable canopy
+      let seed = 42;
+      const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+      // Pass 1: deep cool plum-rose under-shadow
+      clusterCenters.forEach(([cx, cy, rad]) => {
+        for (let i = 0; i < 16; i++) {
+          const a = rand() * Math.PI * 2;
+          const d = rand() * rad * 0.72;
+          const px = cx + Math.cos(a) * d;
+          const py = cy + Math.sin(a) * d * 0.75 + 14;
+          const r = 14 + rand() * 24;
+          ctx.fillStyle = `rgba(${104 + Math.floor(rand() * 26)}, ${48 + Math.floor(rand() * 18)}, ${68 + Math.floor(rand() * 22)}, 0.92)`;
+          ctx.beginPath();
+          ctx.ellipse(px, py, r * 1.25, r * 0.85, rand() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      // Pass 2: rich dusty-rose midtone blossoms
+      clusterCenters.forEach(([cx, cy, rad]) => {
+        for (let i = 0; i < 34; i++) {
+          const a = rand() * Math.PI * 2;
+          const d = Math.pow(rand(), 0.7) * rad * 0.88;
+          const px = cx + Math.cos(a) * d;
+          const py = cy + Math.sin(a) * d * 0.72;
+          const r = 8 + rand() * 16;
+          ctx.fillStyle = `rgba(${188 + Math.floor(rand() * 32)}, ${112 + Math.floor(rand() * 28)}, ${136 + Math.floor(rand() * 28)}, 0.94)`;
+          ctx.beginPath();
+          ctx.ellipse(px, py, r * 1.18, r * 0.78, rand() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      // Pass 3: pale silver-blush sunlit top petal florets
+      clusterCenters.forEach(([cx, cy, rad]) => {
+        for (let i = 0; i < 24; i++) {
+          const a = rand() * Math.PI * 2;
+          const d = rand() * rad * 0.76;
+          const px = cx + Math.cos(a) * d;
+          const py = cy + Math.sin(a) * d * 0.62 - 10;
+          const r = 5 + rand() * 9;
+          ctx.fillStyle = `rgba(${236 + Math.floor(rand() * 18)}, ${186 + Math.floor(rand() * 24)}, ${202 + Math.floor(rand() * 20)}, 0.96)`;
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      const tex = setSRGB(new THREE.CanvasTexture(c));
       return tex;
     }
 
@@ -1373,15 +1682,36 @@
 
     function makeMistTexture() {
       const c = document.createElement('canvas');
-      c.width = 256; c.height = 128;
+      c.width = 512; c.height = 256;
       const ctx = c.getContext('2d');
-      const grad = ctx.createRadialGradient(128, 64, 10, 128, 64, 122);
-      grad.addColorStop(0, 'rgba(222, 234, 242, 0.66)');
-      grad.addColorStop(0.5, 'rgba(154, 174, 188, 0.34)');
-      grad.addColorStop(1, 'rgba(62, 80, 94, 0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 256, 128);
-      return new THREE.CanvasTexture(c);
+      ctx.clearRect(0, 0, 512, 256);
+      // Billowing layered volumetric cloud-bank puffs (cool slate undersides + luminous mist crests)
+      const puffs = [
+        [256, 138, 175, 76, false], [150, 152, 125, 62, false], [362, 150, 125, 62, false],
+        [210, 118, 118, 60, true],  [305, 115, 115, 58, true],  [256, 98,  105, 52, true],
+        [115, 136, 92,  46, true],  [398, 134, 92,  46, true]
+      ];
+      puffs.forEach(([x, y, rx, ry, bright]) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(1, ry / rx);
+        const g = ctx.createRadialGradient(0, -rx * 0.12, rx * 0.08, 0, 0, rx);
+        if (bright) {
+          g.addColorStop(0, 'rgba(232, 242, 248, 0.56)');
+          g.addColorStop(0.48, 'rgba(176, 198, 212, 0.30)');
+          g.addColorStop(1, 'rgba(84, 108, 124, 0)');
+        } else {
+          g.addColorStop(0, 'rgba(116, 142, 158, 0.48)');
+          g.addColorStop(0.55, 'rgba(64, 86, 102, 0.24)');
+          g.addColorStop(1, 'rgba(32, 48, 60, 0)');
+        }
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+      return setSRGB(new THREE.CanvasTexture(c));
     }
 
     function makeStormTexture() {
@@ -1541,7 +1871,10 @@
       return new THREE.CanvasTexture(c);
     }
 
-    const roadTex = makeRoadTexture();
+    const roadPBR = makeRoadPBRTextures();
+    const roadTex = roadPBR.map;
+    const rockPBR = makeRockPBRTextures();
+    const peachCanopyTex = makePeachCanopyTexture();
     const riverTex = makeCloudSeaTexture(); // Sea of clouds texture (keeps riverTex name for loop compatibility)
     const mistTex = makeMistTexture();
     const stormTex = makeStormTexture();
@@ -1676,69 +2009,102 @@
     sunGroup.position.set(-165, 118, -510);
     scene.add(sunGroup);
 
-    // DISTINCT DARK STORM TORNADO FUNNEL PILLARS + BRANCHING LIGHTNING ON AHEAD SIDES (NO pale center curtain)
-    const stormWallGroup = new THREE.Group();
-    const stormCurtainMat = new THREE.MeshBasicMaterial({
-      map: stormTex,
-      color: 0x3b4e5c,
+    // REALISTIC 3-LAYER CURVED-ARC FAR PARALLAX BACKDROP (from world-epic.webp crops) + LIGHTNING
+    // Layer 1: Storm Pillars + Thunderheads (slowest parallax)
+    // Layer 2: Far Floating Islands & Peach Cliffs Horizon (medium parallax)
+    // Layer 3: Rolling Cloud Sea Horizon Band (faster parallax)
+    // Plus Qingqiu -> Qingyun Sect segment tint & secondary sect-horizon crossfade
+    const farParallaxGroup = new THREE.Group();
+    scene.add(farParallaxGroup);
+
+    const texLoader = new THREE.TextureLoader();
+    function loadParallaxLayerTex(url) {
+      const t = texLoader.load(url);
+      setSRGB(t);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.ClampToEdgeWrapping;
+      return t;
+    }
+
+    const farStormTex = loadParallaxLayerTex('assets/layer-storm-pillars.webp');
+    const farIslandsTex = loadParallaxLayerTex('assets/layer-far-islands.webp');
+    const farCloudTex = loadParallaxLayerTex('assets/layer-cloud-sea.webp');
+
+    // Note: CylinderGeometry theta=0 is +Z, theta=PI is -Z (straight ahead).
+    // Span from 0.44*PI to 1.56*PI covers full wide forward panorama (~200 deg) facing -Z.
+    const farStormMat = new THREE.MeshBasicMaterial({
+      map: farStormTex,
+      color: new THREE.Color(0xcbdbe6),
       transparent: true,
-      opacity: 0.82,
-      side: THREE.DoubleSide,
+      opacity: 0.96,
+      side: THREE.BackSide,
       fog: false,
       depthWrite: false
     });
-    const stormPillars = [];
-    // Placed on left-ahead and right-ahead flanks so center sky opens up for Kunpeng & islands
-    const pillarSpecs = [
-      { x: -230, z: -360, wTop: 42, wBot: 9, h: 250, bend: 16 },
-      { x: -135, z: -310, wTop: 30, wBot: 6.5, h: 220, bend: -12 },
-      { x: -72,  z: -430, wTop: 34, wBot: 7.5, h: 255, bend: 10 },
-      { x: 84,   z: -415, wTop: 36, wBot: 8, h: 260, bend: -14 },
-      { x: 148,  z: -305, wTop: 32, wBot: 7, h: 225, bend: 14 },
-      { x: 245,  z: -365, wTop: 46, wBot: 10, h: 265, bend: -18 }
-    ];
-    pillarSpecs.forEach((spec, i) => {
-      const funnelGeo = new THREE.CylinderGeometry(spec.wTop, spec.wBot, spec.h, 18, 10, true);
-      const fPos = funnelGeo.attributes.position;
-      for (let v = 0; v < fPos.count; v++) {
-        const vy = fPos.getY(v);
-        const normY = (vy + spec.h * 0.5) / spec.h; // 0 bottom -> 1 top
-        // Dramatic narrow tornado base flaring into dark thunderhead anvil top + S-curve twist
-        const flare = 0.72 + Math.pow(normY, 2.6) * 1.45;
-        const bendX = Math.sin(normY * Math.PI * 1.3 + i * 1.1) * spec.bend;
-        const bendZ = Math.cos(normY * Math.PI + i) * (spec.bend * 0.45);
-        fPos.setX(v, fPos.getX(v) * flare + bendX);
-        fPos.setZ(v, fPos.getZ(v) * flare + bendZ);
-      }
-      funnelGeo.computeVertexNormals();
-      const pillar = new THREE.Mesh(funnelGeo, stormCurtainMat);
-      pillar.position.set(spec.x, spec.h * 0.44 - 18, spec.z);
-      stormWallGroup.add(pillar);
-      stormPillars.push(pillar);
-    });
+    const farStormMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(560, 560, 310, 48, 1, true, Math.PI * 0.42, Math.PI * 1.16),
+      farStormMat
+    );
+    farStormMesh.position.set(0, 96, 0);
+    farStormMesh.renderOrder = -30;
 
-    // Dark thunderhead vortex collars crowning the side funnels (subtle dark slate, NO pale rings in center)
-    const stormRings = [];
-    const ringAnchorSpecs = [
-      { x: -135, y: 122, z: -310, r: 44 },
-      { x: 148, y: 126, z: -305, r: 46 },
-      { x: -230, y: 148, z: -360, r: 58 }
-    ];
-    ringAnchorSpecs.forEach((rs, r) => {
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(rs.r, 5.5, 8, 32),
-        new THREE.MeshBasicMaterial({
-          color: 0x16222c,
-          transparent: true,
-          opacity: 0.34,
-          fog: false
-        })
-      );
-      ring.rotation.x = Math.PI / 2.15;
-      ring.position.set(rs.x, rs.y, rs.z);
-      stormWallGroup.add(ring);
-      stormRings.push(ring);
+    // Sect-segment (宗门段) dramatic deep indigo-gold storm overlay that crossfades in past midpoint
+    const sectStormTex = farStormTex.clone();
+    sectStormTex.needsUpdate = true;
+    sectStormTex.offset.x = 0.27;
+    const sectStormMat = new THREE.MeshBasicMaterial({
+      map: sectStormTex,
+      color: new THREE.Color(0x98b6d6),
+      transparent: true,
+      opacity: 0.0,
+      side: THREE.BackSide,
+      fog: false,
+      depthWrite: false
     });
+    const sectStormMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(548, 548, 315, 48, 1, true, Math.PI * 0.42, Math.PI * 1.16),
+      sectStormMat
+    );
+    sectStormMesh.position.set(0, 100, 0);
+    sectStormMesh.renderOrder = -29;
+
+    const farIslandsMat = new THREE.MeshBasicMaterial({
+      map: farIslandsTex,
+      color: new THREE.Color(0xc2d4df),
+      transparent: true,
+      opacity: 0.96,
+      side: THREE.BackSide,
+      fog: false,
+      depthWrite: false
+    });
+    const farIslandsMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(455, 455, 190, 48, 1, true, Math.PI * 0.40, Math.PI * 1.20),
+      farIslandsMat
+    );
+    farIslandsMesh.position.set(0, 22, 0);
+    farIslandsMesh.renderOrder = -25;
+
+    const farCloudMat = new THREE.MeshBasicMaterial({
+      map: farCloudTex,
+      color: new THREE.Color(0xb6ccd9),
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.BackSide,
+      fog: false,
+      depthWrite: false
+    });
+    const farCloudMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(365, 365, 135, 48, 1, true, Math.PI * 0.38, Math.PI * 1.24),
+      farCloudMat
+    );
+    farCloudMesh.position.set(0, -16, 0);
+    farCloudMesh.renderOrder = -20;
+
+    farParallaxGroup.add(farStormMesh, sectStormMesh, farIslandsMesh, farCloudMesh);
+
+    const stormWallGroup = new THREE.Group();
+    const stormPillars = [];
+    const stormRings = [];
 
     // Jagged electric cyan-white lightning bolts crackling down the ahead-side tornado pillars
     const lightningBolts = [];
@@ -1849,39 +2215,103 @@
     const floatingIslands = [];
 
     const darkRockMat = new THREE.MeshStandardMaterial({
-      color: 0x1e2c34,
-      roughness: 0.92,
-      metalness: 0.06,
-      flatShading: true
+      map: rockPBR.map,
+      normalMap: rockPBR.normalMap,
+      normalScale: new THREE.Vector2(1.35, 1.35),
+      roughnessMap: rockPBR.roughnessMap,
+      color: 0xa4bac8,
+      emissive: 0x101c24,
+      emissiveIntensity: 0.5,
+      roughness: 1.0,
+      metalness: 0.08
     });
     const darkMossTopMat = new THREE.MeshStandardMaterial({
-      color: 0x1d3432,
+      map: rockPBR.map,
+      normalMap: rockPBR.normalMap,
+      normalScale: new THREE.Vector2(0.9, 0.9),
+      color: 0x567d6e,
+      emissive: 0x0b1815,
+      emissiveIntensity: 0.4,
       roughness: 0.88,
-      flatShading: true
+      metalness: 0.04
     });
     const warmWindowMat = new THREE.MeshBasicMaterial({ color: 0xffc46b });
     const darkRoofMat = new THREE.MeshStandardMaterial({
       color: 0x121d24,
-      roughness: 0.65,
-      metalness: 0.15
+      roughness: 0.55,
+      metalness: 0.22
     });
+    const peachCanopyMat = new THREE.MeshStandardMaterial({
+      map: peachCanopyTex,
+      alphaTest: 0.32,
+      side: THREE.DoubleSide,
+      roughness: 0.82,
+      metalness: 0.02,
+      emissive: 0x260c16,
+      emissiveIntensity: 0.22
+    });
+
+    function buildCrossedCanopyGeometry(width = 6.2, height = 5.4) {
+      // 3 clean intersecting vertical planes (0, 60, 120 deg) so no hard diagonal cut line appears
+      const planes = [
+        { rx: 0, ry: 0, y: height * 0.45, w: width, h: height },
+        { rx: 0, ry: Math.PI / 3, y: height * 0.45, w: width, h: height },
+        { rx: 0, ry: (Math.PI * 2) / 3, y: height * 0.45, w: width, h: height }
+      ];
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+      const indices = [];
+      let vOffset = 0;
+      const mat4 = new THREE.Matrix4();
+      const euler = new THREE.Euler();
+      const v = new THREE.Vector3();
+      const n = new THREE.Vector3();
+      const nMat = new THREE.Matrix3();
+      planes.forEach((p) => {
+        const g = new THREE.PlaneGeometry(p.w, p.h);
+        euler.set(p.rx, p.ry, 0);
+        mat4.makeRotationFromEuler(euler);
+        mat4.setPosition(0, p.y, 0);
+        nMat.getNormalMatrix(mat4);
+        const pos = g.attributes.position;
+        const norm = g.attributes.normal;
+        const uv = g.attributes.uv;
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(mat4);
+          n.fromBufferAttribute(norm, i).applyMatrix3(nMat).normalize();
+          positions.push(v.x, v.y, v.z);
+          normals.push(n.x, n.y, n.z);
+          uvs.push(uv.getX(i), uv.getY(i));
+        }
+        const idx = g.index;
+        for (let i = 0; i < idx.count; i++) indices.push(idx.getX(i) + vOffset);
+        vOffset += pos.count;
+        g.dispose();
+      });
+      const merged = new THREE.BufferGeometry();
+      merged.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      merged.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      merged.setIndex(indices);
+      return merged;
+    }
+    const crossedCanopyGeo = buildCrossedCanopyGeometry(6.4, 5.4);
 
     function createFloatingIsland(scale = 1, hasPeach = false) {
       const g = new THREE.Group();
-      // Dramatic multi-spire craggy basalt underside
-      const baseGeo = new THREE.ConeGeometry(13 * scale, 26 * scale, 9, 3);
+      // Solid single-segment tapered craggy basalt underside (watertight, zero triangular artifacts)
+      const baseGeo = new THREE.CylinderGeometry(13 * scale, 1.6 * scale, 26 * scale, 10, 1);
       const pos = baseGeo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
-        const y = pos.getY(i);
-        if (y > -11 * scale) {
-          const j = 0.72 + Math.random() * 0.56;
-          pos.setX(i, pos.getX(i) * j);
-          pos.setZ(i, pos.getZ(i) * j);
-        }
+        const vx = pos.getX(i), vz = pos.getZ(i);
+        const ang = Math.atan2(vz, vx);
+        const j = 0.85 + 0.15 * Math.sin(ang * 3.0) + 0.07 * Math.cos(ang * 5.0);
+        pos.setX(i, vx * j);
+        pos.setZ(i, vz * j);
       }
       baseGeo.computeVertexNormals();
       const rock = new THREE.Mesh(baseGeo, darkRockMat);
-      rock.rotation.x = Math.PI;
       rock.position.y = -13 * scale;
       g.add(rock);
 
@@ -1923,23 +2353,16 @@
       pavGlow.position.set(0, 3.8 * scale, 0);
       g.add(pavBody, pavRoof, pavGlow);
 
-      // Optional pink peach blossom canopy patch on cliff rim
+      // Textured alpha-cutout peach blossom canopy clusters on cliff rim (no pink blobs)
       if (hasPeach) {
-        const pColors = [0xd88ca5, 0xe8a8be, 0xba6b86];
-        for (let p = 0; p < 5; p++) {
-          const a = (p / 5) * Math.PI * 1.6 - 0.6;
-          const patch = new THREE.Mesh(
-            new THREE.IcosahedronGeometry((2.4 + (p % 2) * 0.9) * scale, 1),
-            new THREE.MeshStandardMaterial({
-              color: pColors[p % pColors.length],
-              emissive: 0x30101b,
-              roughness: 0.78,
-              flatShading: true
-            })
-          );
-          patch.scale.set(1.3, 0.55, 1.2);
-          patch.position.set(Math.cos(a) * 7.5 * scale, 2.8 * scale, Math.sin(a) * 7.5 * scale);
-          g.add(patch);
+        for (let p = 0; p < 4; p++) {
+          const a = (p / 4) * Math.PI * 1.5 - 0.5;
+          const canopy = new THREE.Mesh(crossedCanopyGeo, peachCanopyMat);
+          const sc = (0.72 + (p % 2) * 0.25) * scale;
+          canopy.scale.set(sc, sc * 0.82, sc);
+          canopy.position.set(Math.cos(a) * 7.2 * scale, 1.4 * scale, Math.sin(a) * 7.2 * scale);
+          canopy.rotation.y = a + p * 0.9;
+          g.add(canopy);
         }
       }
 
@@ -1984,8 +2407,12 @@
     );
     const steleMat = new THREE.MeshStandardMaterial({
       map: steleTex,
-      roughness: 0.85,
-      metalness: 0.12
+      normalMap: rockPBR.normalMap,
+      normalScale: new THREE.Vector2(1.1, 1.1),
+      roughnessMap: rockPBR.roughnessMap,
+      color: 0x7b909e,
+      roughness: 0.96,
+      metalness: 0.10
     });
     const stelePillar = new THREE.Mesh(new THREE.BoxGeometry(12.5, 62, 7.2), steleMat);
     stelePillar.position.y = 33;
@@ -2041,28 +2468,39 @@
     const roadSegments = [];
 
     const roadMat = new THREE.MeshStandardMaterial({
-      map: roadTex,
-      color: 0xa2b0ba,
-      roughness: 0.80,
-      metalness: 0.14
+      map: roadPBR.map,
+      normalMap: roadPBR.normalMap,
+      normalScale: new THREE.Vector2(1.65, 1.65),
+      roughnessMap: roadPBR.roughnessMap,
+      color: 0xd8e2e8,
+      roughness: 1.0,
+      metalness: 0.18,
+      envMapIntensity: 1.15
     });
     const curbStoneMat = new THREE.MeshStandardMaterial({
-      color: 0x161f26,
-      roughness: 0.88,
-      metalness: 0.10,
-      flatShading: true
+      map: rockPBR.map,
+      normalMap: rockPBR.normalMap,
+      normalScale: new THREE.Vector2(1.25, 1.25),
+      roughnessMap: rockPBR.roughnessMap,
+      color: 0x6c808e,
+      roughness: 1.0,
+      metalness: 0.12
     });
     const edgeGoldMat = new THREE.MeshStandardMaterial({
       color: 0xd4923a,
       emissive: 0x703b08,
       emissiveIntensity: 0.85,
-      roughness: 0.38,
-      metalness: 0.55
+      roughness: 0.34,
+      metalness: 0.65
     });
     const cliffMat = new THREE.MeshStandardMaterial({
-      color: 0x0e161d,
-      roughness: 0.94,
-      flatShading: true
+      map: rockPBR.map,
+      normalMap: rockPBR.normalMap,
+      normalScale: new THREE.Vector2(1.5, 1.5),
+      roughnessMap: rockPBR.roughnessMap,
+      color: 0x566a78,
+      roughness: 1.0,
+      metalness: 0.08
     });
     const lanternGlowMat = new THREE.MeshBasicMaterial({ color: 0xffcf6e });
 
@@ -2189,250 +2627,182 @@
     cloudSeaUpper.position.set(0, -8.8, -320);
     riverGroup.add(cloudSeaMain, cloudSeaUpper);
 
-    // Sculpted billowing 3D cloud-bank ridges flanking both sides below the broken causeway cliffs
-    const cloudBankMatDark = new THREE.MeshStandardMaterial({
-      color: 0x2a3d4a,
-      emissive: 0x0a151d,
-      roughness: 0.96,
-      metalness: 0.0,
-      flatShading: true,
+    // Soft layered volumetric cloud-bank mist cards flanking both sides below causeway (replaces faceted icosahedrons)
+    const cloudBankSpriteMat = new THREE.MeshBasicMaterial({
+      map: mistTex,
+      color: 0xa6c0d0,
       transparent: true,
-      opacity: 0.88
+      opacity: 0.52,
+      depthWrite: false,
+      side: THREE.DoubleSide
     });
-    const cloudBankMatCrest = new THREE.MeshStandardMaterial({
-      color: 0x627c8c,
-      emissive: 0x14242f,
-      roughness: 0.92,
-      metalness: 0.0,
-      flatShading: true,
-      transparent: true,
-      opacity: 0.72
-    });
-    for (let cb = 0; cb < 36; cb++) {
+    for (let cb = 0; cb < 32; cb++) {
       const side = cb % 2 === 0 ? -1 : 1;
-      const bankX = side * (30 + (cb % 5) * 20 + Math.random() * 14);
-      const bankZ = -cb * 14 + 20;
-      const puffRad = 12 + Math.random() * 16;
-      const puff = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(puffRad, 1),
-        cb % 3 === 0 ? cloudBankMatCrest : cloudBankMatDark
-      );
-      puff.scale.set(1.8 + Math.random() * 0.8, 0.34 + Math.random() * 0.16, 1.5 + Math.random() * 0.9);
-      puff.position.set(bankX, -9.2 + (cb % 3) * 1.4, bankZ);
-      puff.rotation.y = Math.random() * Math.PI;
+      const bankX = side * (28 + (cb % 5) * 22 + Math.random() * 14);
+      const bankZ = -cb * 16 + 22;
+      const puffW = 48 + Math.random() * 52;
+      const puffH = 18 + Math.random() * 18;
+      const puff = new THREE.Mesh(new THREE.PlaneGeometry(puffW, puffH), cloudBankSpriteMat);
+      puff.position.set(bankX, -7.8 + (cb % 3) * 1.6, bankZ);
+      puff.rotation.x = -0.55;
       riverGroup.add(puff);
     }
     scene.add(riverGroup);
 
-    // JAGGED DISPLACED FACETED ROCK MOUNTAINS WITH STRATA & SNOW, VARIED SILHOUETTES, FARTHER LAYERED
+    // MIDGROUND DENSITY: INSTANCED PEACH BLOSSOM GROVES (TEXTURED PLANES), FLOATING ISLANDS, STELES & CLOUD FOG
     const sceneryGroup = new THREE.Group();
     scene.add(sceneryGroup);
     const mountains = [];
     const peachTrees = [];
     const clouds = [];
 
-    function createQinglvMountainRange(width, height, depth, paletteIdx = 0) {
-      const segX = 28;
-      const segZ = 18;
-      const geo = new THREE.PlaneGeometry(width, depth, segX, segZ);
-      geo.rotateX(-Math.PI / 2);
+    // Shared helper for recycling InstancedMesh slots along Z
+    const _instDummy = new THREE.Object3D();
+    function createInstancedRecyclePool(mesh, items, spanZ, resetYOffset = 0) {
+      return { mesh, items, spanZ, resetYOffset };
+    }
+    const instancedPools = [];
 
-      // Varied asymmetric jagged silhouettes (sharp needle spire, twin serrated ridge, sheer stepped cliff)
-      const style = paletteIdx % 3;
-      const peaks = style === 0 ? [
-        { x: -width * 0.30, z: -depth * 0.08, h: height * (0.66 + Math.random() * 0.24), rx: width * 0.16, rz: depth * 0.26, sharp: 1.9 },
-        { x: -width * 0.04, z: depth * 0.06,  h: height * 1.12, rx: width * 0.19, rz: depth * 0.28, sharp: 2.1 },
-        { x: width * 0.24,  z: -depth * 0.12, h: height * (0.72 + Math.random() * 0.26), rx: width * 0.17, rz: depth * 0.25, sharp: 1.85 },
-        { x: width * 0.36,  z: depth * 0.14,  h: height * 0.48, rx: width * 0.14, rz: depth * 0.22, sharp: 2.0 }
-      ] : (style === 1 ? [
-        { x: -width * 0.22, z: depth * 0.05,  h: height * 1.05, rx: width * 0.14, rz: depth * 0.24, sharp: 2.35 },
-        { x: width * 0.08,  z: -depth * 0.10, h: height * 0.84, rx: width * 0.24, rz: depth * 0.30, sharp: 1.55 },
-        { x: width * 0.30,  z: depth * 0.08,  h: height * 0.56, rx: width * 0.15, rz: depth * 0.22, sharp: 2.15 }
-      ] : [
-        { x: -width * 0.18, z: -depth * 0.06, h: height * 0.78, rx: width * 0.22, rz: depth * 0.28, sharp: 1.75 },
-        { x: width * 0.12,  z: depth * 0.04,  h: height * 1.15, rx: width * 0.15, rz: depth * 0.22, sharp: 2.4 },
-        { x: width * 0.32,  z: -depth * 0.14, h: height * 0.62, rx: width * 0.14, rz: depth * 0.20, sharp: 2.0 }
-      ]);
+    // 1) INSTANCED PEACH BLOSSOM GROVES (Textured alpha-cutout crossed planes + dark gnarled trunks)
+    const PEACH_SPAN_Z = 520;
+    const PEACH_COUNT = 132;
+    const peachTrunkGeo = new THREE.CylinderGeometry(0.16, 0.42, 4.4, 6);
+    const peachTrunkMat = new THREE.MeshStandardMaterial({ color: 0x1e1316, roughness: 0.94 });
+    const instPeachTrunks = new THREE.InstancedMesh(peachTrunkGeo, peachTrunkMat, PEACH_COUNT);
+    const instPeachCanopies = new THREE.InstancedMesh(crossedCanopyGeo, peachCanopyMat, PEACH_COUNT);
+    const peachTrunkItems = [];
+    const peachCanopyItems = [];
 
-      const pos = geo.attributes.position;
-      const colors = new Float32Array(pos.count * 3);
+    for (let i = 0; i < PEACH_COUNT; i++) {
+      // Richer peach blossom terraces on right cliff rim (matching world-epic.webp) + dense left accents
+      const side = (i % 5 === 0 || i % 5 === 3) ? -1 : 1;
+      const tier = i % 3;
+      const distOut = 15.8 + tier * 5.2 + ((i * 37) % 100) / 100 * 6.5;
+      const x = side * distOut;
+      const baseY = -2.6 - tier * 1.15;
+      const z = -(i / PEACH_COUNT) * PEACH_SPAN_Z + 28;
+      const sc = 0.85 + ((i * 19) % 10) * 0.065;
+      const rotY = ((i * 73) % 360) * (Math.PI / 180);
+      const leanZ = -side * (0.14 + (i % 3) * 0.08);
 
-      // Dark basalt / slate strata / cold snow-dusted crests
-      const cBase = new THREE.Color(paletteIdx % 2 === 0 ? 0x0b1117 : 0x0f171e);
-      const cStrata = new THREE.Color(paletteIdx % 3 === 0 ? 0x192832 : (paletteIdx % 3 === 1 ? 0x20313c : 0x16242c));
-      const cRock = new THREE.Color(0x30424e);
-      const cSnow = new THREE.Color(0xbfd2dc);
-      const tmpCol = new THREE.Color();
-      const seed = paletteIdx * 13.7;
-
-      for (let i = 0; i < pos.count; i++) {
-        const vx = pos.getX(i);
-        const vz = pos.getZ(i);
-        const ex = 1 - Math.pow(Math.min(1, Math.abs(vx) / (width * 0.5)), 2.2);
-        const ez = 1 - Math.pow(Math.min(1, Math.abs(vz) / (depth * 0.5)), 2.2);
-        const edgeMask = Math.max(0, ex * ez);
-
-        let y = 0;
-        for (let p = 0; p < peaks.length; p++) {
-          const pk = peaks[p];
-          const dx = (vx - pk.x) / pk.rx;
-          const dz = (vz - pk.z) / pk.rz;
-          const dist = Math.sqrt(dx * dx + dz * dz);
-          // Craggy angular peak profile (power falloff rather than smooth dome)
-          y = Math.max(y, pk.h * Math.exp(-Math.pow(dist, 0.92) * pk.sharp));
-        }
-
-        // Multi-octave ridged jagged rock displacement + geological horizontal strata steps
-        const r1 = (1.0 - Math.abs(Math.sin(vx * 0.11 + vz * 0.08 + seed))) * 11.5;
-        const r2 = (1.0 - Math.abs(Math.cos(vx * 0.24 - vz * 0.19 + seed * 0.5))) * 5.8;
-        const r3 = Math.sin(vx * 0.45 + vz * 0.38) * 2.6;
-        let rawY = Math.max(0, (y + r1 + r2 + r3 - 5.5) * edgeMask);
-        // Subtle stepped rock strata shelves
-        const strataStep = Math.sin(rawY * 0.28 + vx * 0.04) * 1.45;
-        rawY = Math.max(0, rawY + strataStep * edgeMask);
-
-        // Slight lateral vertex jitter so facets look truly broken & rocky (never grid-like cones)
-        const jx = Math.sin(vz * 0.22 + seed) * 2.4 * edgeMask;
-        const jz = Math.cos(vx * 0.22 - seed) * 2.4 * edgeMask;
-        pos.setXYZ(i, vx + jx, rawY, vz + jz);
-
-        const t = Math.min(1, rawY / Math.max(1, height));
-        const strataBand = 0.5 + 0.5 * Math.sin(rawY * 0.42 + vx * 0.03);
-        if (t < 0.34) {
-          tmpCol.copy(cBase).lerp(cStrata, (t / 0.34) * (0.7 + strataBand * 0.3));
-        } else if (t < 0.70) {
-          tmpCol.copy(cStrata).lerp(cRock, ((t - 0.34) / 0.36) * (0.65 + strataBand * 0.35));
-        } else {
-          // Crisp snow/frost clinging to highest jagged ridges & facets
-          const snowAmt = Math.pow((t - 0.70) / 0.30, 1.2) * (0.65 + strataBand * 0.35);
-          tmpCol.copy(cRock).lerp(cSnow, Math.min(0.85, snowAmt));
-        }
-        colors[i * 3] = tmpCol.r;
-        colors[i * 3 + 1] = tmpCol.g;
-        colors[i * 3 + 2] = tmpCol.b;
-      }
-
-      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      geo.computeVertexNormals();
-      const mat = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.92,
-        metalness: 0.05,
-        flatShading: true
-      });
-      return new THREE.Mesh(geo, mat);
+      peachTrunkItems.push({ x, y: baseY + 1.9 * sc, z, initZ: z, rx: 0.08 * ((i % 2) ? 1 : -1), ry: rotY, rz: leanZ, sx: sc, sy: sc, sz: sc });
+      peachCanopyItems.push({ x: x - side * 0.45 * sc, y: baseY + 2.6 * sc, z, initZ: z, rx: 0, ry: rotY + 0.5, rz: leanZ * 0.35, sx: sc * 1.18, sy: sc * 0.92, sz: sc * 1.18 });
     }
 
-    // 3 farther-layered epic bands of jagged dark mountains framing the cloud sea & sky vista
-    for (let i = 0; i < 30; i++) {
+    function syncInstancedPool(pool) {
+      pool.items.forEach((it, idx) => {
+        _instDummy.position.set(it.x, it.y, it.z);
+        _instDummy.rotation.set(it.rx, it.ry, it.rz);
+        _instDummy.scale.set(it.sx, it.sy, it.sz);
+        _instDummy.updateMatrix();
+        pool.mesh.setMatrixAt(idx, _instDummy.matrix);
+      });
+      pool.mesh.instanceMatrix.needsUpdate = true;
+    }
+
+    const trunkPool = createInstancedRecyclePool(instPeachTrunks, peachTrunkItems, PEACH_SPAN_Z);
+    const canopyPool = createInstancedRecyclePool(instPeachCanopies, peachCanopyItems, PEACH_SPAN_Z);
+    syncInstancedPool(trunkPool);
+    syncInstancedPool(canopyPool);
+    sceneryGroup.add(instPeachTrunks, instPeachCanopies);
+    instancedPools.push(trunkPool, canopyPool);
+
+    // 2) INSTANCED MIDGROUND FLOATING ISLANDS, CRAGGY CLIFF OUTCROPS, CARVED STELES & PAVILIONS
+    const MID_SPAN_Z = 580;
+    const MID_ISLAND_COUNT = 26;
+    const midRockGeo = new THREE.CylinderGeometry(11.2, 1.5, 24, 10, 1);
+    const mrPos = midRockGeo.attributes.position;
+    for (let v = 0; v < mrPos.count; v++) {
+      const vx = mrPos.getX(v), vz = mrPos.getZ(v);
+      const ang = Math.atan2(vz, vx);
+      const j = 0.85 + 0.15 * Math.sin(ang * 3.0) + 0.07 * Math.cos(ang * 5.0);
+      mrPos.setX(v, vx * j);
+      mrPos.setZ(v, vz * j);
+    }
+    midRockGeo.computeVertexNormals();
+
+    const midTopGeo = new THREE.CylinderGeometry(11.4, 9.6, 2.6, 12);
+    const instMidRocks = new THREE.InstancedMesh(midRockGeo, darkRockMat, MID_ISLAND_COUNT);
+    const instMidTops = new THREE.InstancedMesh(midTopGeo, darkMossTopMat, MID_ISLAND_COUNT);
+    const midRockItems = [];
+    const midTopItems = [];
+
+    const MID_STELE_COUNT = 7;
+    const midSteleGeo = new THREE.BoxGeometry(4.4, 22, 2.6);
+    const instMidSteles = new THREE.InstancedMesh(midSteleGeo, steleMat, MID_STELE_COUNT);
+    const midSteleItems = [];
+
+    const MID_PAV_COUNT = 12;
+    const midPavBodyGeo = new THREE.CylinderGeometry(2.0, 2.2, 2.8, 6);
+    const midPavRoofGeo = new THREE.ConeGeometry(4.4, 2.4, 6);
+    const instMidPavBodies = new THREE.InstancedMesh(midPavBodyGeo, warmWindowMat, MID_PAV_COUNT);
+    const instMidPavRoofs = new THREE.InstancedMesh(midPavRoofGeo, darkRoofMat, MID_PAV_COUNT);
+    const midPavBodyItems = [];
+    const midPavRoofItems = [];
+
+    for (let i = 0; i < MID_ISLAND_COUNT; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const layer = i % 3;
-      const distX = layer === 0 ? (82 + Math.random() * 28) : (layer === 1 ? (148 + Math.random() * 52) : (235 + Math.random() * 85));
-      const w = layer === 0 ? (68 + Math.random() * 34) : (layer === 1 ? (116 + Math.random() * 54) : (185 + Math.random() * 75));
-      const h = layer === 0 ? (38 + Math.random() * 28) : (layer === 1 ? (78 + Math.random() * 52) : (136 + Math.random() * 74));
-      const d = w * (0.62 + Math.random() * 0.28);
+      const band = i % 3;
+      const distX = band === 0 ? (38 + (i % 4) * 7) : (band === 1 ? (68 + (i % 5) * 11) : (108 + (i % 4) * 16));
+      const y = band === 0 ? (-3 + (i % 4) * 4.5) : (band === 1 ? (6 + (i % 5) * 6.5) : (18 + (i % 4) * 8.5));
+      const z = -(i / MID_ISLAND_COUNT) * MID_SPAN_Z + 18;
+      const sc = band === 0 ? (0.72 + (i % 3) * 0.18) : (band === 1 ? (1.05 + (i % 3) * 0.25) : (1.45 + (i % 3) * 0.35));
+      const ry = ((i * 57) % 360) * (Math.PI / 180);
 
-      const ridge = createQinglvMountainRange(w, h, d, i);
-      ridge.position.set(side * distX, -12.5, -(i / 30) * 580 + 40);
-      ridge.rotation.y = side * (0.20 + Math.random() * 0.65);
-      sceneryGroup.add(ridge);
-      mountains.push(ridge);
-    }
+      midRockItems.push({ x: side * distX, y: y - 12 * sc, z, initZ: z, rx: 0, ry, rz: 0, sx: sc, sy: sc, sz: sc });
+      midTopItems.push({ x: side * distX, y: y + 0.8 * sc, z, initZ: z, rx: 0, ry, rz: 0, sx: sc, sy: sc, sz: sc });
 
-    // DENSE LUSH PINK PEACH FOREST CLUSTERS ON DARK CRAGGY CLIFF OUTCROPS (NOT sparse lollipops)
-    const peachTrunkMat = new THREE.MeshStandardMaterial({ color: 0x1d1314, roughness: 0.95 });
-    const peachBlossomMats = [
-      new THREE.MeshStandardMaterial({ color: 0xd47d99, emissive: 0x300e1c, emissiveIntensity: 0.30, roughness: 0.80, flatShading: true }),
-      new THREE.MeshStandardMaterial({ color: 0xe69eb6, emissive: 0x3a1424, emissiveIntensity: 0.25, roughness: 0.76, flatShading: true }),
-      new THREE.MeshStandardMaterial({ color: 0xb05875, emissive: 0x220a14, emissiveIntensity: 0.30, roughness: 0.84, flatShading: true }),
-      new THREE.MeshStandardMaterial({ color: 0x964561, emissive: 0x1a0810, emissiveIntensity: 0.25, roughness: 0.86, flatShading: true })
-    ];
-
-    function createPeachTree() {
-      // Dense multi-tree peach grove cluster clinging to craggy basalt outcrop
-      const g = new THREE.Group();
-      for (let r = 0; r < 2; r++) {
-        const rockLedge = new THREE.Mesh(new THREE.DodecahedronGeometry(3.8 - r * 0.9, 0), darkRockMat);
-        rockLedge.scale.set(1.85, 0.72, 1.55);
-        rockLedge.position.set(r * 2.4 - 1.0, -1.2 - r * 0.5, r * 1.4 - 0.6);
-        g.add(rockLedge);
+      if (i % 4 === 0 && midSteleItems.length < MID_STELE_COUNT) {
+        const sSc = 0.72 + (i % 3) * 0.22;
+        midSteleItems.push({ x: side * (distX - side * 2.5), y: y + 10.5 * sSc, z, initZ: z, rx: 0, ry: side * 0.38, rz: 0, sx: sSc, sy: sSc, sz: sSc });
       }
-
-      const treePositions = [
-        [0,    0.2,  0,    1.28, -0.18],
-        [-3.0, -0.3, 2.2,  1.05, -0.32],
-        [2.8,  -0.2, -2.4, 1.12,  0.26],
-        [-1.8, -0.5, -3.1, 0.94,  0.18],
-        [3.4,  -0.6, 2.1,  0.90, -0.24],
-        [0.4,  -0.4, 3.8,  0.86,  0.22]
-      ];
-      treePositions.forEach(([tx, ty, tz, sc, lean], tIdx) => {
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * sc, 0.36 * sc, 4.2 * sc, 6), peachTrunkMat);
-        trunk.position.set(tx, ty + 1.9 * sc, tz);
-        trunk.rotation.z = lean;
-        trunk.rotation.x = (tIdx % 2 === 0 ? 1 : -1) * 0.14;
-        g.add(trunk);
-
-        // Secondary crooked bough
-        const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * sc, 0.16 * sc, 2.4 * sc, 5), peachTrunkMat);
-        branch.position.set(tx + (tIdx % 2 === 0 ? 0.8 : -0.8) * sc, ty + 3.0 * sc, tz);
-        branch.rotation.z = (tIdx % 2 === 0 ? -0.68 : 0.68);
-        g.add(branch);
-
-        // Rich irregular layered blossom foliage puffs (varied organic heights & volumes)
-        const crownOffsets = [
-          [0,    4.2,  0,    2.1],
-          [1.6,  3.7,  0.7,  1.75],
-          [-1.5, 3.8, -0.6,  1.7],
-          [0.5,  5.0, -0.5,  1.45],
-          [-0.7, 4.6,  0.9,  1.4],
-          [1.2,  4.4, -1.1,  1.35]
-        ];
-        crownOffsets.forEach(([x, y, z, rad], idx) => {
-          const b = new THREE.Mesh(
-            new THREE.IcosahedronGeometry(rad * sc, 1),
-            peachBlossomMats[(idx + tIdx) % peachBlossomMats.length]
-          );
-          b.scale.set(1.22, 0.66 + (idx % 2) * 0.14, 1.16);
-          b.position.set(tx + x * sc, ty + y * sc, tz + z * sc);
-          g.add(b);
-        });
-      });
-      return g;
+      if (i >= MID_ISLAND_COUNT - MID_PAV_COUNT) {
+        const pSc = 0.88 + (i % 3) * 0.22;
+        midPavBodyItems.push({ x: side * distX, y: y + 2.8 * pSc, z, initZ: z, rx: 0, ry, rz: 0, sx: pSc, sy: pSc, sz: pSc });
+        midPavRoofItems.push({ x: side * distX, y: y + 5.1 * pSc, z, initZ: z, rx: 0, ry, rz: 0, sx: pSc, sy: pSc, sz: pSc });
+      }
     }
 
-    for (let i = 0; i < 28; i++) {
-      const tree = createPeachTree();
-      // Dense peach forest clusters on both cliff rims, slightly richer on right ledges
-      const side = (i % 5 === 0 || i % 5 === 2) ? -1 : 1;
-      const distOut = 17.5 + (i % 3) * 4.5 + Math.random() * 4.2;
-      tree.position.set(side * distOut, -3.4 - (i % 3) * 0.9, -i * 16.5 + 20);
-      tree.rotation.y = Math.random() * Math.PI * 2;
-      const clusterScale = 0.95 + (i % 3) * 0.22;
-      tree.scale.set(clusterScale, clusterScale, clusterScale);
-      sceneryGroup.add(tree);
-      peachTrees.push(tree);
-    }
+    const midRockPool = createInstancedRecyclePool(instMidRocks, midRockItems, MID_SPAN_Z);
+    const midTopPool = createInstancedRecyclePool(instMidTops, midTopItems, MID_SPAN_Z);
+    const midStelePool = createInstancedRecyclePool(instMidSteles, midSteleItems, MID_SPAN_Z);
+    const midPavBodyPool = createInstancedRecyclePool(instMidPavBodies, midPavBodyItems, MID_SPAN_Z);
+    const midPavRoofPool = createInstancedRecyclePool(instMidPavRoofs, midPavRoofItems, MID_SPAN_Z);
+    [midRockPool, midTopPool, midStelePool, midPavBodyPool, midPavRoofPool].forEach((p) => {
+      syncInstancedPool(p);
+      sceneryGroup.add(p.mesh);
+      instancedPools.push(p);
+    });
 
-    // Layered Storm Mist Ribbons drifting over the cloud sea & cliff bases
+    // 3) FLOWING MIDGROUND CLOUD-FOG PLANES BELOW CAUSEWAY & WEAVING BETWEEN FLOATING ISLANDS
     const mistRibbonMat = new THREE.MeshBasicMaterial({
       map: mistTex,
-      color: 0x7d98a8,
+      color: 0xa8c2d2,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.42,
       depthWrite: false,
       side: THREE.DoubleSide
     });
-    for (let i = 0; i < 28; i++) {
-      const w = 85 + Math.random() * 95;
-      const h = 15 + Math.random() * 18;
-      const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mistRibbonMat);
+    const mistLowMat = new THREE.MeshBasicMaterial({
+      map: mistTex,
+      color: 0xc8dce8,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    for (let i = 0; i < 48; i++) {
+      const isLow = i < 24;
+      const w = isLow ? (68 + Math.random() * 72) : (95 + Math.random() * 105);
+      const h = isLow ? (14 + Math.random() * 14) : (20 + Math.random() * 24);
+      const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(w, h), isLow ? mistLowMat : mistRibbonMat);
       const side = i % 2 === 0 ? -1 : 1;
       ribbon.position.set(
-        side * (32 + Math.random() * 135),
-        -4 + Math.random() * 24,
-        -(i / 28) * 520 + 20
+        isLow ? side * (22 + Math.random() * 64) : side * (42 + Math.random() * 145),
+        isLow ? (-7.8 + Math.random() * 6.2) : (-1 + Math.random() * 28),
+        -(i / 48) * 520 + 25
       );
+      if (isLow) ribbon.rotation.x = -0.35;
       sceneryGroup.add(ribbon);
       clouds.push(ribbon);
     }
@@ -3399,9 +3769,14 @@
         t.position.z = -i * 16.5 + 20;
       });
       clouds.forEach((c, i) => {
-        c.position.z = -(i / clouds.length) * 500 + 20;
+        c.position.z = -(i / clouds.length) * 520 + 25;
+      });
+      instancedPools.forEach((pool) => {
+        pool.items.forEach((it) => { it.z = it.initZ; });
+        syncInstancedPool(pool);
       });
       skyDome.position.z = 0;
+      farParallaxGroup.position.z = 0;
       sunGroup.position.z = -510;
       stormWallGroup.position.z = 0;
       floatingIslandsGroup.position.z = 0;
@@ -3885,14 +4260,26 @@
       peachTrees.forEach((t) => {
         if (t.position.z > playerZ + 40) t.position.z -= 28 * 16.5;
       });
+      // Recycle instanced midground pools (peach groves, floating islands, steles, pavilions) along Z
+      instancedPools.forEach((pool) => {
+        let dirty = false;
+        pool.items.forEach((it) => {
+          if (it.z > playerZ + 48) {
+            it.z -= pool.spanZ;
+            dirty = true;
+          }
+        });
+        if (dirty) syncInstancedPool(pool);
+      });
       clouds.forEach((c) => {
         c.position.x += dt * 1.8;
         if (c.position.x > 165) c.position.x = -165;
-        if (c.position.z > playerZ + 60) c.position.z -= 500;
+        if (c.position.z > playerZ + 60) c.position.z -= 520;
       });
 
-      // Keep sky, sea of clouds, floating islands, stele, whirlpool, Kunpeng, distant gate & storm wall following player Z
+      // Keep sky, far parallax layers, sea of clouds, floating islands, stele, whirlpool, Kunpeng, distant gate & storm wall following player Z
       skyDome.position.z = playerZ;
+      farParallaxGroup.position.z = playerZ;
       sunGroup.position.z = playerZ - 510;
       stormWallGroup.position.z = playerZ;
       floatingIslandsGroup.position.z = playerZ;
@@ -4009,14 +4396,28 @@
       kpWingL.rotation.z = -kpFlap;
       kpWingR.rotation.z = kpFlap;
 
-      // Storm tornado pillars swirling texture, rotating dark collars & jagged lightning flash
-      stormTex.offset.x += dt * 0.09;
-      stormTex.offset.y -= dt * 0.13;
-      stormRings.forEach((ring, idx) => {
-        ring.rotation.z += dt * (idx % 2 === 0 ? 0.25 : -0.18);
-      });
+      // Multi-speed far parallax UV shift + Qingqiu -> Qingyun Sect segment crossfade
+      const distProgress = state.phase === 'race' ? state.distance : nowSec * 14;
+      const latShift = state.phase === 'race' ? state.playerX : 0;
+      farStormTex.offset.x = (distProgress * 0.000035 + latShift * 0.00045 + nowSec * 0.0018) % 1;
+      sectStormTex.offset.x = (0.27 + distProgress * 0.000042 + latShift * 0.00050 + nowSec * 0.0022) % 1;
+      farIslandsTex.offset.x = (distProgress * 0.000095 + latShift * 0.0011 + nowSec * 0.0028) % 1;
+      farCloudTex.offset.x = (distProgress * 0.000185 + latShift * 0.0019 + nowSec * 0.0055) % 1;
+
+      const segBlend = state.phase === 'race' ? Math.max(0, Math.min(1, (state.distance - 950) / 500)) : 0;
+      sectStormMat.opacity = segBlend * 0.88;
+      farStormMat.opacity = 0.96 - segBlend * 0.36;
+      farIslandsMat.color.setRGB(
+        0.76 - segBlend * 0.14,
+        0.83 - segBlend * 0.10,
+        0.87 + segBlend * 0.06
+      );
+
+      // Storm lightning flash illuminates sky, storm pillars & jagged bolts
       const flash = Math.max(0, Math.sin(nowSec * 4.7) * Math.sin(nowSec * 13.3) - 0.48) * 2.1;
       skyMat.uniforms.lightningFlash.value = Math.min(0.85, flash);
+      const stormBoost = 1.0 + Math.min(0.45, flash * 0.55);
+      farStormMat.color.setRGB(0.80 * stormBoost, 0.86 * stormBoost, 0.91 * stormBoost);
       stormLightning.intensity = 1.8 + flash * 7.5;
       boltMat.opacity = flash > 0.16 ? Math.min(0.95, flash * 1.15) : 0;
       if (flash > 0.16) {
