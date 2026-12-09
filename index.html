@@ -483,6 +483,25 @@
       #touch-controls.race-active { display: flex; }
       .hud-speed { bottom: 98px; }
     }
+    /* Mobile portrait: compact HUD, danmaku below HUD, no overlap */
+    @media (max-width: 680px) and (orientation: portrait) {
+      .letterbox-bar { height: 0; }
+      .hud-top { top: 8px; left: 8px; right: 8px; gap: 6px; flex-wrap: nowrap; }
+      .hud-top > .hud-panel:first-child { flex: 1 1 auto; min-width: 0; padding: 6px 8px; }
+      .hud-progress { display: none; }
+      .hud-controls { flex-direction: column; gap: 4px; }
+      .hud-btn { font-size: 10px; padding: 4px 6px; white-space: nowrap; }
+      .bar-wrap { width: min(42vw, 150px); }
+      .hud-label { font-size: 10px; }
+      .hud-stats-row { gap: 8px; font-size: 11px; margin-top: 4px; flex-wrap: wrap; }
+      .lantern-icon { width: 20px; height: 20px; font-size: 11px; }
+      .danmaku-item { font-size: 11px; padding: 1px 8px; max-width: 92vw; }
+      .hud-speed { bottom: 92px; right: 10px; padding: 5px 8px; }
+      .speed-val { font-size: 20px; }
+      #touch-controls { bottom: 18px; left: 12px; right: 12px; }
+      .touch-btn { width: 52px; height: 52px; }
+      #race-toast { top: 30%; font-size: 15px; width: 92vw; text-align: center; }
+    }
 
     /* Gacha Screen - Fierce Beasts Art Backdrop */
     #screen-gacha {
@@ -1285,7 +1304,8 @@
       el.className = 'danmaku-item' + (style ? ' ' + style : '');
       el.textContent = text;
       const lane = (danmakuLaneCursor++ % 4);
-      const topPct = 13 + lane * 5.2 + (Math.random() * 1.4);
+      const portrait = window.innerHeight > window.innerWidth;
+      const topPct = portrait ? 19 + lane * 4.2 : 13 + lane * 5.2 + (Math.random() * 1.4);
       el.style.top = topPct + '%';
       el.style.left = '102%';
       danmakuLayer.appendChild(el);
@@ -3946,7 +3966,7 @@
     scene.add(playerGroup);
 
     const mountGroup = new THREE.Group();
-    const MOUNT_BASE_SCALE = 1.92; // Much larger, commanding mythic beast mount presence
+    const MOUNT_BASE_SCALE = 1.55; // Much larger, commanding mythic beast mount presence
     mountGroup.scale.set(MOUNT_BASE_SCALE, MOUNT_BASE_SCALE, MOUNT_BASE_SCALE);
     playerGroup.add(mountGroup);
 
@@ -4223,7 +4243,7 @@
     // CLEARER, MORE READABLE RIDER SILHOUETTE (沈驿: dark teal-slate coat with silver-gold trim, wooden courier chest, flowing black hair, warm lantern highlight)
     const riderGroup = new THREE.Group();
     riderGroup.position.set(0, 2.28, -0.04);
-    riderGroup.scale.set(1.26, 1.26, 1.26);
+    riderGroup.scale.set(1.45, 1.45, 1.45);
 
     // Dark leather & bronze war saddle
     const saddle = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.24, 1.12), armorMat);
@@ -4333,7 +4353,7 @@
         side: THREE.DoubleSide
       })
     );
-    beastSpriteMain.position.set(0, 2.35, 1.35); beastSpriteMain.renderOrder=20; beastSpriteMain.material.depthTest=false; beastSpriteMain.scale.set(1.35,1.35,1);
+    beastSpriteMain.visible=false; // frontal concept sprite hidden in chase view; 3D mount back view only
     mountGroup.add(beastSpriteMain);
 
     // Secondary 2.5D depth-parallax layer using direct UV offset/repeat + feathered alphaMap
@@ -4350,7 +4370,7 @@
         side: THREE.DoubleSide
       })
     );
-    beastSpriteDepth.position.set(0, 2.30, -0.95);
+    beastSpriteDepth.visible=false; beastSpriteDepth.position.set(0, 2.30, -0.95);
     mountGroup.add(beastSpriteDepth);
 
     // Fierce glowing boost wind/ember aura behind mount (flares during Shift boost)
@@ -4381,7 +4401,7 @@
         side: THREE.DoubleSide
       })
     );
-    shenyiSpriteMain.position.set(0, 1.55, 0.95); shenyiSpriteMain.renderOrder=21; shenyiSpriteMain.material.depthTest=false; shenyiSpriteMain.scale.set(1.25,1.25,1);
+    shenyiSpriteMain.visible=false; // frontal portrait hidden in chase view; 3D rider back view only
     riderGroup.add(shenyiSpriteMain);
 
     // Subtle warm lantern-lit rim depth plane behind Shen Yi for 2.5D parallax
@@ -4397,7 +4417,7 @@
         side: THREE.DoubleSide
       })
     );
-    shenyiSpriteRim.position.set(0.06, 1.40, 0.28);
+    shenyiSpriteRim.visible=false; shenyiSpriteRim.position.set(0.06, 1.40, 0.28);
     riderGroup.add(shenyiSpriteRim);
 
     mountGroup.add(riderGroup);
@@ -6394,7 +6414,7 @@
 
       // Wider epic vista FOV + farther/higher cinematic chase camera showing sky, islands, cloud sea & storm pillars
       const speedNorm = Math.max(0, Math.min(1, (state.speed - 24) / 28));
-      const targetFov = 72 + speedNorm * 6 + (state.isBoosting ? 7 : 0) + (state.isGliding ? 4 : 0);
+      const portraitCam = window.innerHeight > window.innerWidth; const targetFov = (portraitCam ? 82 : 72) + speedNorm * 6 + (state.isBoosting ? 7 : 0) + (state.isGliding ? 4 : 0);
       camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6.5);
       camera.updateProjectionMatrix();
 
@@ -6411,7 +6431,7 @@
       const boostMicro = state.isBoosting ? Math.sin(nowSec * 42) * 0.07 : 0;
       const boostPullback = state.isBoosting ? 1.85 : 0;
       camera.position.lerp(
-        new THREE.Vector3(state.playerX * 0.56 + shakeX + boostMicro, 8.8 + state.playerY * 0.48 + shakeY + Math.abs(boostMicro), playerZ + 17.6 + boostPullback),
+        new THREE.Vector3(state.playerX * 0.56 + shakeX + boostMicro, (portraitCam ? 9.6 : 8.8) + state.playerY * 0.48 + shakeY + Math.abs(boostMicro), playerZ + (portraitCam ? 20.5 : 17.6) + boostPullback),
         Math.min(1, dt * 7.5)
       );
       camera.lookAt(state.playerX * 0.28, 5.2 + state.playerY * 0.35, playerZ - 48);
