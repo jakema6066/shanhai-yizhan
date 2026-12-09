@@ -621,6 +621,176 @@
       display: flex; flex-direction: column; gap: 14px;
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.88);
     }
+
+    /* Multi-Chapter Selector on Title Screen */
+    .chapter-select-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(170px, 236px));
+      gap: 12px;
+      margin: 0 auto 18px;
+      width: min(748px, 96vw);
+      justify-content: center;
+    }
+    @media (max-width: 680px) {
+      .chapter-select-grid { grid-template-columns: 1fr; max-width: 340px; }
+    }
+    .chapter-card {
+      text-align: left;
+      cursor: pointer;
+      padding: 12px 14px;
+      background: linear-gradient(180deg, rgba(10, 21, 30, 0.90), rgba(5, 11, 16, 0.95));
+      border: 1px solid rgba(214, 169, 92, 0.36);
+      border-radius: 5px;
+      color: var(--paper);
+      font-family: inherit;
+      transition: all 0.22s ease;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .chapter-card:hover {
+      transform: translateY(-3px);
+      border-color: #f2cf84;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78), 0 0 18px rgba(214, 169, 92, 0.26);
+    }
+    .chapter-card.ch-kunlun { border-color: rgba(110, 200, 245, 0.45); }
+    .chapter-card.ch-kunlun:hover { border-color: #9ce6ff; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78), 0 0 18px rgba(100, 210, 255, 0.3); }
+    .chapter-card.ch-guixu { border-color: rgba(235, 178, 72, 0.52); }
+    .chapter-card.ch-guixu:hover { border-color: #ffe28a; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78), 0 0 18px rgba(245, 190, 75, 0.34); }
+    .chapter-card-top {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      font-size: 11px; letter-spacing: 1px;
+    }
+    .chapter-order-tag {
+      color: #f2cf84; font-weight: 700;
+    }
+    .chapter-rec-badge {
+      font-size: 10px; padding: 1px 6px; border-radius: 3px;
+      background: rgba(214, 169, 92, 0.22); color: #ffe4a1;
+      border: 1px solid rgba(214, 169, 92, 0.4);
+    }
+    .chapter-card.ch-kunlun .chapter-rec-badge {
+      background: rgba(72, 178, 232, 0.2); color: #bceeff; border-color: rgba(110, 200, 245, 0.45);
+    }
+    .chapter-card.ch-guixu .chapter-rec-badge {
+      background: rgba(38, 72, 138, 0.38); color: #ffd980; border-color: rgba(235, 178, 72, 0.48);
+    }
+    .chapter-card-title {
+      font-size: 14px; font-weight: 700; color: #f8edd5; letter-spacing: 1px; line-height: 1.35;
+    }
+    .chapter-card-meta {
+      font-size: 11px; color: #9ec0ca; line-height: 1.4;
+    }
+    .chapter-card-status {
+      margin-top: 2px; font-size: 10.5px; color: #8ad8c4; min-height: 14px;
+    }
+
+    /* Chapter 2 Rival Markers & Rank Row in HUD */
+    .progress-rival-dot {
+      position: absolute; top: -3px; left: 0%;
+      width: 10px; height: 10px; margin-left: -5px;
+      border-radius: 50%;
+      display: none;
+      border: 1px solid rgba(255,255,255,0.75);
+      transition: left 0.1s linear;
+    }
+    .hud-rank-row {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px solid rgba(140, 210, 245, 0.22);
+      font-size: 11.5px;
+      color: #a9e4ff;
+    }
+    .hud-rank-row.active { display: flex; }
+    .hud-rank-row strong { color: #ffe285; font-size: 13px; }
+    .hud-realm-tag {
+      font-size: 10.5px; color: #ffe285;
+      background: rgba(214, 169, 92, 0.16);
+      border: 1px solid rgba(214, 169, 92, 0.35);
+      padding: 1px 6px; border-radius: 3px;
+    }
+
+    /* Breakthrough Sky-Pillar Overlay Banner */
+    #breakthrough-banner {
+      position: fixed; inset: 0; z-index: 16; pointer-events: none;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 45%, rgba(255, 224, 130, 0.28), rgba(65, 195, 255, 0.12) 42%, rgba(0, 0, 0, 0) 72%);
+      opacity: 0; transition: opacity 0.45s ease;
+    }
+    #breakthrough-banner.show { opacity: 1; }
+    .bt-title {
+      font-size: clamp(30px, 5.2vw, 54px); font-weight: 800; letter-spacing: 10px;
+      color: #fff3c4;
+      text-shadow: 0 0 36px rgba(255, 196, 68, 0.95), 0 0 70px rgba(80, 200, 255, 0.8), 0 4px 18px #000;
+    }
+    .bt-sub {
+      margin-top: 10px; font-size: 18px; letter-spacing: 5px; color: #c7f0ff;
+      text-shadow: 0 2px 12px #000;
+    }
+
+    /* Chapter 3 Full-Book Ending Screen */
+    #screen-ending {
+      background:
+        radial-gradient(circle at 50% 38%, rgba(16, 40, 78, 0.74), rgba(3, 8, 18, 0.96) 72%),
+        url('assets/world-epic.webp') center / cover no-repeat;
+      padding: 20px;
+      text-align: center;
+      overflow-y: auto;
+    }
+    .ending-card {
+      width: min(680px, 95vw);
+      background: linear-gradient(180deg, rgba(8, 18, 34, 0.95), rgba(4, 9, 18, 0.98));
+      border: 1.5px solid rgba(235, 188, 92, 0.65);
+      border-radius: 6px;
+      padding: 26px 28px;
+      box-shadow: 0 24px 72px rgba(0, 0, 0, 0.92), 0 0 40px rgba(214, 169, 92, 0.16);
+      position: relative;
+      text-align: left;
+    }
+    .ending-badge-row {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      margin-bottom: 10px;
+    }
+    .ending-title {
+      font-size: clamp(24px, 4vw, 34px); letter-spacing: 6px; color: #ffe6a0;
+      text-shadow: 0 0 24px rgba(255, 190, 70, 0.5);
+      margin-bottom: 10px;
+    }
+    .ending-epilogue {
+      font-size: 14.5px; line-height: 1.9; color: #e8e2d4;
+      padding: 12px 16px;
+      background: rgba(14, 30, 52, 0.62);
+      border-left: 3px solid var(--gold);
+      margin-bottom: 16px;
+    }
+    .ending-stats-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 560px) { .ending-stats-grid { grid-template-columns: 1fr; } }
+    .ending-stat-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(214, 169, 92, 0.28);
+      border-radius: 4px;
+      padding: 10px 12px;
+      font-size: 12px; color: #9ec0ce;
+    }
+    .ending-stat-box strong {
+      display: block; margin-top: 4px; font-size: 18px; color: #ffd97d;
+    }
+    .codex-list {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; margin-bottom: 18px;
+    }
+    .codex-chip {
+      font-size: 12px; padding: 4px 10px; border-radius: 4px;
+      background: rgba(214, 169, 92, 0.14);
+      border: 1px solid rgba(214, 169, 92, 0.42);
+      color: #f7e6bf;
+    }
   </style>
   <script type="importmap">
     {
@@ -635,6 +805,10 @@
   <div id="vignette"></div>
   <div id="danmaku-layer"></div>
   <div id="race-toast"></div>
+  <div id="breakthrough-banner">
+    <div id="bt-title" class="bt-title">境界突破 · 驿卒 → 驿使</div>
+    <div id="bt-sub" class="bt-sub">天降金光异象 · 昆仑玄晶认主</div>
+  </div>
 
   <!-- HUD (active during 3D riding race) -->
   <div id="hud">
@@ -655,14 +829,22 @@
           <span>信力：<strong id="xinli-val">0</strong></span>
           <span>宝箱：<strong id="chest-val">0</strong></span>
           <span>爽度：<strong id="shuang-val">0</strong></span>
+          <span id="hud-realm-tag" class="hud-realm-tag">驿卒</span>
         </div>
       </div>
 
       <div class="hud-panel hud-progress">
-        <div class="hud-label"><span>青丘驿道</span><span id="dist-text">距青云宗山门 2400 丈</span></div>
+        <div class="hud-label"><span id="hud-route-label">青丘驿道</span><span id="dist-text">距青云宗山门 2400 丈</span></div>
         <div class="progress-track">
           <div id="progress-fill" class="progress-fill"></div>
+          <div id="rival-dot-0" class="progress-rival-dot" style="background:#54c6ff;"></div>
+          <div id="rival-dot-1" class="progress-rival-dot" style="background:#c490ff;"></div>
+          <div id="rival-dot-2" class="progress-rival-dot" style="background:#ff6b7a;"></div>
           <div id="progress-marker" class="progress-marker"></div>
+        </div>
+        <div id="hud-rank-row" class="hud-rank-row">
+          <span>宗门竞速排名：<strong id="hud-rank-val">第 1 / 4 名</strong></span>
+          <span id="hud-rival-tip">抢秘境宝箱触发打脸！</span>
         </div>
       </div>
 
@@ -695,7 +877,7 @@
 
   <!-- 1. Title Screen -->
   <section id="screen-title" class="screen active">
-    <div class="title-seal">YCMA 可玩网文原型 · 第一章</div>
+    <div class="title-seal">YCMA 可玩网文 · 三章完整版（推荐按序试玩）</div>
     <h1 class="game-title">山海驿站</h1>
     <div class="game-subtitle">最 后 一 封 信</div>
     <p class="title-lore">
@@ -703,6 +885,35 @@
       被青云宗逐出山门那夜，沈驿拾起失踪师父遗留的驿灯——<br />
       百封孤信是归墟海眼的坐标残片，而最后一封信，竟写着他自己的名字。
     </p>
+    <div class="chapter-select-grid" id="chapter-select-grid">
+      <button id="btn-ch1" class="chapter-card" data-chapter="1">
+        <div class="chapter-card-top">
+          <span class="chapter-order-tag">第一章 · 推荐首玩</span>
+          <span class="chapter-rec-badge">青丘桃林</span>
+        </div>
+        <div class="chapter-card-title">被赶出宗门那天，我捡到一盏灯</div>
+        <div class="chapter-card-meta">骑乘送信 · 当众打脸 · 孵化SSR鲲鹏</div>
+        <div id="ch1-status" class="chapter-card-status">已解锁 · 建议从本章开始</div>
+      </button>
+      <button id="btn-ch2" class="chapter-card ch-kunlun" data-chapter="2">
+        <div class="chapter-card-top">
+          <span class="chapter-order-tag">第二章 · 进阶竞速</span>
+          <span class="chapter-rec-badge">昆仑雪山</span>
+        </div>
+        <div class="chapter-card-title">昆仑风暴，众人抢宝</div>
+        <div class="chapter-card-meta">冰蓝风暴墙 · 3宗门弟子抢机缘 · 突破驿使</div>
+        <div id="ch2-status" class="chapter-card-status">已解锁 · 评审可直接试玩</div>
+      </button>
+      <button id="btn-ch3" class="chapter-card ch-guixu" data-chapter="3">
+        <div class="chapter-card-top">
+          <span class="chapter-order-tag">第三章 · 终局双结局</span>
+          <span class="chapter-rec-badge">归墟海眼</span>
+        </div>
+        <div class="chapter-card-title">归墟海眼，最后一封信</div>
+        <div class="chapter-card-meta">气流环滑翔 · 异兽群追逐 · 天驿/兽王抉择</div>
+        <div id="ch3-status" class="chapter-card-status">已解锁 · 评审可直接试玩</div>
+      </button>
+    </div>
     <div class="title-actions">
       <button id="btn-start" class="btn btn-primary">踏入第一章 · 启程送信</button>
       <button id="btn-title-danmaku" class="btn btn-small">弹幕：开</button>
@@ -716,9 +927,9 @@
 
   <!-- 2. Chapter Calligraphy Title -->
   <section id="screen-chapter" class="screen">
-    <div class="chapter-num">第 一 章</div>
-    <div class="chapter-title-brush">被赶出宗门那天，我捡到一盏灯</div>
-    <div class="chapter-sub">山海裂隙 · 青丘古道 → 青云宗山门</div>
+    <div id="chapter-num" class="chapter-num">第 一 章</div>
+    <div id="chapter-title-brush" class="chapter-title-brush">被赶出宗门那天，我捡到一盏灯</div>
+    <div id="chapter-sub" class="chapter-sub">山海裂隙 · 青丘古道 → 青云宗山门</div>
   </section>
 
   <!-- 3. Dialogue & Slap Choice Overlay -->
@@ -772,8 +983,8 @@
   <section id="screen-settlement" class="screen">
     <div class="envelope-card">
       <div id="settle-rank" class="wax-seal">S</div>
-      <div style="font-size:12px; letter-spacing:3px; color:#7c5b2f;">山海驿站 · 第一封信回执</div>
-      <h2 style="font-size:26px; letter-spacing:4px; color:#2b1b0e; margin-top:4px;">青云宗山门 · 签收完成</h2>
+      <div id="settle-subtitle" style="font-size:12px; letter-spacing:3px; color:#7c5b2f;">山海驿站 · 第一封信回执</div>
+      <h2 id="settle-heading" style="font-size:26px; letter-spacing:4px; color:#2b1b0e; margin-top:4px;">青云宗山门 · 签收完成</h2>
       <div class="settlement-grid">
         <div class="settlement-stat">送达用时<strong id="settle-time">01:18</strong></div>
         <div class="settlement-stat">剩余灯油<strong id="settle-oil">84%</strong></div>
@@ -781,6 +992,7 @@
         <div class="settlement-stat">爽度评分<strong id="settle-shuang">S 级 (180)</strong></div>
       </div>
       <div style="font-size:14px; line-height:1.75; color:#3d2d1d; margin-bottom:20px;">
+        <strong>当前境界：</strong><span id="settle-realm">驿卒</span><br />
         <strong>契约异兽：</strong><span id="settle-beasts">SSR 鲲鹏·团子</span><br />
         <strong>驿站评语：</strong><span id="settle-comment">御风破障，当众打脸青云长老，青绿山海尽在脚下！</span>
       </div>
@@ -793,15 +1005,40 @@
   <!-- 6. Cliffhanger Black Screen -->
   <section id="screen-cliffhanger" class="screen">
     <div class="ember-dot"></div>
-    <div class="cliff-lines">
+    <div id="cliff-lines" class="cliff-lines">
       青云长老瘫跪山门，怀中风暴教传讯玉符应声碎裂。<br />
       驿灯骤燃，第一百封信的火漆自行融化——收件人落款，竟是沈驿自己的笔迹。<br />
       时间闭环已启。宗门联盟、风暴教、异兽诸王三方暗局，才刚刚揭幕。
     </div>
-    <div class="cliff-main">「师父没死，他在归墟……下章见」</div>
+    <div id="cliff-main" class="cliff-main">「师父没死，他在归墟……下章见」</div>
     <div style="display:flex; gap:14px; flex-wrap:wrap; justify-content:center;">
-      <button id="btn-restart-all" class="btn btn-primary">重新游玩第一章</button>
-      <button id="btn-back-title" class="btn">返回主标题</button>
+      <button id="btn-next-chapter" class="btn btn-primary">续章：踏入第二章《昆仑风暴》 ▸</button>
+      <button id="btn-restart-all" class="btn">重新游玩本章</button>
+      <button id="btn-back-title" class="btn btn-small">返回主标题</button>
+    </div>
+  </section>
+
+  <!-- 7. Chapter 3 Full-Book Ending Screen -->
+  <section id="screen-ending" class="screen">
+    <div class="ending-card">
+      <div class="ending-badge-row">
+        <span class="title-seal" style="margin-bottom:0;">全书完 · 山海驿站终局回执</span>
+        <span id="ending-route-badge" class="rarity-badge rarity-SSR" style="margin-bottom:0;">天驿结局</span>
+      </div>
+      <h2 id="ending-title" class="ending-title">新代天驿 · 天路重开</h2>
+      <div id="ending-epilogue" class="ending-epilogue"></div>
+      <div class="ending-stats-grid">
+        <div class="ending-stat-box">全书总爽度<strong id="ending-total-shuang">0</strong></div>
+        <div class="ending-stat-box">最终境界<strong id="ending-final-realm">天驿</strong></div>
+        <div class="ending-stat-box">已达成结局<strong id="ending-unlocked-count">1 / 2</strong></div>
+      </div>
+      <div style="font-size:12px; color:#9ec0ce; letter-spacing:1px;">异兽图鉴（已契约）：</div>
+      <div id="ending-codex" class="codex-list"></div>
+      <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
+        <button id="btn-ending-replay-ch3" class="btn btn-primary">重玩第三章 · 探索另一结局</button>
+        <button id="btn-ending-replay-ch1" class="btn">从第一章重新追更</button>
+        <button id="btn-ending-title" class="btn btn-small">返回主标题</button>
+      </div>
     </div>
   </section>
 
@@ -1012,6 +1249,25 @@
         osc.stop(now + 3.15);
         sub.stop(now + 3.15);
       }
+
+      playBreakthrough() {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        // Ascending celestial chime + resonant gong for realm breakthrough (驿卒 -> 驿使)
+        [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          setTimeout(() => this.playBell(f, 1.5, 0.14, i % 2 === 0 ? 'sine' : 'triangle'), i * 95);
+        });
+        this.playKunpengFlyover();
+      }
+
+      playUpdraft() {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        this.playBell(587.33, 0.45, 0.11, 'sine');
+        setTimeout(() => this.playBell(880.0, 0.55, 0.12, 'triangle'), 75);
+      }
     }
 
     const sound = new SoundEngine();
@@ -1170,12 +1426,258 @@
       }
     };
 
+    /* --- CHAPTER 2 NARRATIVE: 昆仑风暴，众人抢宝 --- */
+    const CH2_HOOK_DIALOGUES = [
+      {
+        speaker: '沈驿', faction: '山海驿站 · 驿卒',
+        text: '青云宗一役后，驿灯浮现出第二道坐标——昆仑雪山绝顶。据师父留下的半张星图，昆仑秘境深处藏着能拼合「归墟坐标」的玄晶残片。',
+        danmaku: ['第二章昆仑雪山！画风瞬间变冰蓝风暴了！', '青云宗刚被打脸，现在直接冲昆仑抢机缘！']
+      },
+      {
+        speaker: '小九（九尾狐）', faction: '青丘公主 · 灵魅坐骑',
+        text: '「别大意，青云长老已经把你的行踪卖给了风暴教！」小九眉心青丘皇族印记微亮，「青云宗、玄冰阁、风暴教三方精锐弟子全堵在昆仑冰道上，既要抢秘境至宝，也要截杀你。」',
+        danmaku: ['长老果然和风暴教彻底勾结了！', '三名宗门弟子同场抢宝，竞速刺激起来了！']
+      },
+      {
+        speaker: '团子（鲲鹏幼体）', faction: 'SSR · 风暴源头幼体',
+        text: '「啾啾！」团子扑棱着雪白羽翼，竟从狂暴的冰蓝风暴中嗅出一丝同源气息。小九神色一凛：「难怪风暴教拼命追杀我们……这小家伙体内，怕是藏着当年撕裂山海的风暴本源！」',
+        danmaku: ['团子居然是风暴源头幼体？！伏笔回收了！', '昆仑冰蓝风暴墙更密更快，注意躲避和抢宝箱！']
+      },
+      {
+        speaker: '沈驿', faction: '山海驿站 · 驿卒',
+        text: '冰峰风暴渐起，三道御剑流光已抢先冲入冰道！握紧驿灯——今天不仅要甩开他们、把沿途秘境宝箱全抢光，还要借昆仑玄晶当众破境，让宗门联盟见识什么是山海驿站！',
+        danmaku: ['抢宝竞速开始！甩开那三个宗门弟子！', '抢到宝箱触发打脸弹幕+海量信力！']
+      }
+    ];
+
+    const CH2_ARRIVAL_DIALOGUES = [
+      {
+        speaker: '玄冰阁·冷霜 & 青云宗·陆沉', faction: '宗门联盟 · 抢宝弟子',
+        text: '「不可能！一个被逐出山门的废柴驿卒，竟在冰蓝风暴墙里甩开我们、把昆仑秘境宝箱和玄晶至宝全抢走了？！」风暴教·墨煞阴冷道：「长老有令，留人留灯，绝不能让他拼出归墟坐标！」',
+        danmaku: ['三个宗门天骄被驿卒按在地上摩擦哈哈哈哈', '昆仑玄晶到手！要当场境界突破了吗？！']
+      },
+      {
+        speaker: '驿灯器灵', faction: '天降异象 · 境界突破',
+        text: '【轰——！昆仑玄晶融入驿灯，天降万丈金青光柱！灵压横扫雪峰，境界突破：驿卒 → 驿使！】冰霜碎裂，三方宗门弟子被突破威压震退数丈！',
+        danmaku: ['天降异象光柱！！驿卒突破驿使！！', '爽文经典当众破境打脸！！666666！'],
+        triggerBreakthrough: true
+      },
+      {
+        speaker: '沈驿', faction: '山海驿站 · 新晋驿使',
+        text: '金青光柱贯穿昆仑风雪，师父的归墟坐标碎片在灯火中拼合出一半。面对目瞪口呆的三派弟子与风暴教暗桩，你开口震慑全场——',
+        isChoice: true,
+        choicesKey: 'ch2'
+      }
+    ];
+
+    const CH2_SLAP_CHOICES = [
+      {
+        tag: '破境碾压 · 爽度翻倍',
+        text: '「你们宗门靠灵脉苟活，却连风暴教的狗都分不清。今日我借昆仑玄晶晋升驿使——回去告诉青云长老，归墟海眼见分晓！」',
+        shuang: 120,
+        replySpeaker: '青云宗·陆沉',
+        replyFaction: '宗门联盟 · 肝胆俱裂',
+        reply: '陆沉握剑的手剧烈颤抖，玄冰阁弟子纷纷收剑退避，风暴教墨煞见势不妙化黑雾遁走：「快禀报教主……新代天驿，真要成了！」',
+        danmaku: ['驿使威压全场！风暴教直接吓跑了！', '666666 这句台词太霸气了！', '坐标拼出一半，直指归墟海眼！']
+      },
+      {
+        tag: '毒舌嘲讽 · 小九帮腔',
+        text: '「刚才不是跑得挺快吗？怎么秘境宝箱和昆仑玄晶全进我口袋了？要不各位宗门天骄拜入我山海驿站，替我跑腿送信？」',
+        shuang: 95,
+        replySpeaker: '小九（九尾狐）',
+        replyFaction: '青丘公主 · 掩嘴轻笑',
+        reply: '小九九尾轻摇：「哈哈，让他们给驿站扫雪我都嫌手笨！」众弟子面红耳赤，竟无一人敢上前阻拦。',
+        danmaku: ['小九嘴替上线！杀人诛心哈哈哈', '宗门天骄：我裂开了', '爽度拉满！']
+      },
+      {
+        tag: '揭露暗局 · 震慑三方',
+        text: '「青云长老与风暴教里应外合，想夺我师父留下的归墟坐标？可惜，一半星图已在我手——谁敢挡驿路，便如这碎冰！」',
+        shuang: 80,
+        replySpeaker: '玄冰阁·冷霜',
+        replyFaction: '宗门联盟 · 震惊动摇',
+        reply: '冷霜猛然看向风暴教暗桩：「青云长老真与风暴教勾结？！沈驿使，玄冰阁今日不再阻你！」',
+        danmaku: ['直接瓦解宗门联盟！高明！', '主线推进了，下章去归墟救师父！']
+      }
+    ];
+
+    /* --- CHAPTER 3 NARRATIVE: 归墟海眼，最后一封信 --- */
+    const CH3_HOOK_DIALOGUES = [
+      {
+        speaker: '沈驿', faction: '山海驿站 · 驿使',
+        text: '百封孤信已递九十九，九道坐标碎片终于在灯火中拼合完整——尽头正是吞噬山海万水的「归墟海眼」。暗蓝海面之上，巨型漩涡撕开天穹，金光与雷暴交织。',
+        danmaku: ['第三章归墟海眼！暗蓝金光太有终局史诗感了！', '终于要送第一百封信了！']
+      },
+      {
+        speaker: '小九（九尾狐）', faction: '青丘公主 · 真身同行',
+        text: '「青丘古卷记载，当年上一代天驿——也就是你师父老驿，为防风暴彻底吞没山海，以身镇守归墟海眼，才把百封坐标散落人间寻找传人。」',
+        danmaku: ['师父老驿原来是以身封印风暴源头！泪目了', '小九青丘公主的身份线也彻底合拢了！']
+      },
+      {
+        speaker: '驿灯器灵', faction: '时间闭环 · 最后一封信',
+        text: '灯底压着的最后一封信灼热发烫，信封上「沈驿亲启」四字金光大盛。穿过海眼时空裂隙的刹那，你骤然明悟——那是未来的自己，在天路重开前寄给此刻的回信！',
+        danmaku: ['时间闭环彻底闭拢！！自己给自己寄的最后一封信！', '前面海眼滑翔段+上升气流环，长按空格乘风飞起来！']
+      },
+      {
+        speaker: '沈驿', faction: '山海驿站 · 驿使',
+        text: '「团子，展开鲲鹏翼！风暴教倾巢出动，抢信异兽群正从海眼四周扑来——借上升气流环滑翔破阵，我们去海眼核心见师父，把这最后一封信送给自己！」',
+        danmaku: ['冲进归墟海眼！穿气流环滑翔躲异兽群！', '终局之战，燃起来了！！']
+      }
+    ];
+
+    const CH3_ARRIVAL_DIALOGUES = [
+      {
+        speaker: '老驿（师父）', faction: '上一代天驿 · 归墟镇守者',
+        text: '暗蓝巨漩涡中央，一袭残破青衫的老者以灯火锁链死死拽住风暴本源。见你御风落地，老驿欣慰一笑：「好徒儿……九十九封信全送到了。你走到了为师当年没能走完的尽头。」',
+        danmaku: ['师父！！老驿真的没死！！', '以身镇守归墟海眼，上一代天驿太伟大了！']
+      },
+      {
+        speaker: '沈驿', faction: '山海驿站 · 新代驿使',
+        text: '最后一封「沈驿亲启」自动悬空拆封，跨越时间闭环的字迹在海眼金光中展开——「无论你选择封印风暴，还是放团子吞噬本源，山海的未来，都不再由宗门独断。」',
+        danmaku: ['送给自己的最后一封信打开了！！鸡皮疙瘩起来了！', '终局二选一来了！！决定山海命运！']
+      },
+      {
+        speaker: '老驿 & 小九', faction: '归墟终局 · 命运抉择',
+        text: '风暴本源轰然沸腾！团子（鲲鹏幼体）悬于漩涡上空，双翼金芒暴涨。此刻，唯有你握着天驿灯能做出最终抉择——让团子吞噬风暴成就万兽共主，还是合力封印风暴重开天路？',
+        isChoice: true,
+        choicesKey: 'ch3'
+      }
+    ];
+
+    const CH3_FINAL_CHOICES = [
+      {
+        endingId: 'tianyi',
+        endingBadge: '天驿结局 · 秩序重铸',
+        endingTitle: '新代天驿 · 天路重开',
+        finalRealm: '天驿',
+        tag: '抉择一 · 以驿灯封印风暴（天驿结局）',
+        text: '「团子、小九，助我一臂之力！以天驿灯镇封风暴源头于归墟海眼——断绝千年的九道孤岛，今日天路重开！」',
+        shuang: 150,
+        replySpeaker: '老驿（师父）',
+        replyFaction: '上一代天驿 · 微笑化光',
+        reply: '金光贯通天地，九道风暴墙轰然散作漫天祥云！老驿将天驿令托付于你，留下一句笑语：「天路已开，山海不再孤灯。沈驿——新代天驿，以后换你替世人送信了。」',
+        epilogue: '风暴源头被天驿灯与鲲鹏之力联手镇封于归墟深处。九道孤岛重连为完整山海，青云宗通敌真相大白于天下，旧宗门垄断灵脉的时代宣告终结。沈驿晋升「天驿」，与青丘公主小九、鲲鹏团子共守山海驿站；每当夜幕降临，天路之上暖黄驿灯连成星河，师父老驿的留言在风中久久回响。',
+        danmaku: ['天路重开！！新代天驿诞生！！', '师父留言看哭了，这结局太圆满了！', '全书完！撒花！！666666！']
+      },
+      {
+        endingId: 'shouwang',
+        endingBadge: '兽王结局 · 破界新生',
+        endingTitle: '山海兽王 · 万兽共主',
+        finalRealm: '山海兽王',
+        tag: '抉择二 · 令团子鲲鹏吞噬风暴（兽王结局）',
+        text: '「封什么封！这撕裂山海的风暴本就是团子的力量——团子，放开手吞了它！从此山海天路，由我与万兽共主！」',
+        shuang: 165,
+        replySpeaker: '小九（九尾狐）',
+        replyFaction: '青丘公主 · 万兽朝拜',
+        reply: '遮天蔽日的太古鲲鹏真身昂首长鸣，一口鲸吞九道风暴墙！青丘、昆仑、归墟异兽诸王齐声臣服，老驿大笑释怀：「好小子，比为师更有魄力！这新山海，便交给你了！」',
+        epilogue: '鲲鹏·团子彻底吞噬风暴本源，进化为巡游九霄的太古巨鲲，九道风暴墙化作听命于山海驿站的灵风天路！青丘公主小九率领异兽诸王共尊沈驿为「山海兽王」，宗门联盟与风暴教在万兽威压下彻底瓦解。沈驿将最后一封信寄回时间起点，师父老驿得以脱困云游，山海迎来人兽共治的全新纪元！',
+        danmaku: ['卧槽！！团子一口吞了九道风暴墙！！', '山海兽王结局太燃太爽了！！', '青丘公主+太古鲲鹏，万兽共主666666！']
+      }
+    ];
+
+    const CHAPTER_CONFIGS = {
+      1: {
+        numText: '第 一 章',
+        titleText: '被赶出宗门那天，我捡到一盏灯',
+        subText: '山海裂隙 · 青丘桃林 → 青云宗山门',
+        routeLabel: '青丘驿道',
+        destLabel: '青云宗山门',
+        trackLength: 2400,
+        startToast: '启程！将第一封信送往青云宗山门',
+        hookDialogues: HOOK_DIALOGUES,
+        arrivalDialogues: ARRIVAL_DIALOGUES,
+        settleSubtitle: '山海驿站 · 第一封信回执',
+        settleHeading: '青云宗山门 · 签收完成',
+        settleBtnText: '拆开师父留下的最后一封信 ▸',
+        cliffLines: '青云长老瘫跪山门，怀中风暴教传讯玉符应声碎裂。<br />驿灯骤燃，第一百封信的火漆自行融化——收件人落款，竟是沈驿自己的笔迹。<br />时间闭环已启。宗门联盟、风暴教、异兽诸王三方暗局，才刚刚揭幕。',
+        cliffMain: '「师父没死，他在归墟……下章见」',
+        nextBtnText: '续章：踏入第二章《昆仑风暴，众人抢宝》 ▸',
+        nextChapter: 2,
+        ambientDanmaku: [
+          '青绿山水配暖黄驿灯，截图直接当壁纸！',
+          '这坐骑滑翔手感绝了，长按空格真香',
+          '青云长老还在山门装逼呢，坐等被打脸',
+          '前面有秘境宝箱！快去抢宗门弟子机缘！',
+          '风暴墙太有压迫感了，快跳快跳！',
+          '小九：快点骑，本宫的尾巴都要吹乱了'
+        ]
+      },
+      2: {
+        numText: '第 二 章',
+        titleText: '昆仑风暴，众人抢宝',
+        subText: '昆仑雪山 · 冰蓝风暴墙 × 三派弟子抢机缘',
+        routeLabel: '昆仑秘境道',
+        destLabel: '昆仑玄晶祭坛',
+        trackLength: 2500,
+        startToast: '昆仑风暴起！甩开3名宗门弟子，抢光秘境宝箱！',
+        hookDialogues: CH2_HOOK_DIALOGUES,
+        arrivalDialogues: CH2_ARRIVAL_DIALOGUES,
+        settleSubtitle: '山海驿站 · 昆仑秘境突破回执',
+        settleHeading: '昆仑玄晶祭坛 · 境界突破【驿使】',
+        settleBtnText: '拼合师父的归墟坐标碎片 ▸',
+        cliffLines: '昆仑雪峰之上，金青突破光柱久久不散，宗门弟子与风暴教暗桩溃退。<br />玄晶融入天驿灯，失踪师父老驿散落人间的归墟坐标碎片，终于拼出了一半！<br />极北沧海之畔，暗蓝色的归墟海眼正缓缓浮现……',
+        cliffMain: '「坐标已拼合其半……归墟海眼，最后一封信见」',
+        nextBtnText: '续章：踏入第三章《归墟海眼，最后一封信》 ▸',
+        nextChapter: 3,
+        ambientDanmaku: [
+          '昆仑雪山冰蓝风暴墙又密又快，太刺激了！',
+          '陆沉和冷霜还在抢宝箱，快加速截胡他们！',
+          '抢到秘境宝箱直接弹幕打脸宗门天骄！',
+          '雪峰+冰川光效，和第一章青丘桃林完全两个世界！',
+          '团子体内的风暴本源在共鸣了！',
+          '冲到第一名抢昆仑玄晶，准备当众突破驿使！'
+        ]
+      },
+      3: {
+        numText: '第 三 章',
+        titleText: '归墟海眼，最后一封信',
+        subText: '归墟海眼 · 上升气流环滑翔 × 抢信异兽群',
+        routeLabel: '归墟海眼天路',
+        destLabel: '归墟海眼核心',
+        trackLength: 2600,
+        startToast: '跃入归墟海眼！穿上升气流环长距滑翔，甩开异兽群！',
+        hookDialogues: CH3_HOOK_DIALOGUES,
+        arrivalDialogues: CH3_ARRIVAL_DIALOGUES,
+        settleSubtitle: '山海驿站 · 第一百封信终局回执',
+        settleHeading: '归墟海眼 · 天路重开',
+        settleBtnText: '查看全书完终局结算 ▸',
+        cliffLines: '',
+        cliffMain: '',
+        nextBtnText: '',
+        nextChapter: null,
+        ambientDanmaku: [
+          '归墟海眼巨漩涡+暗蓝金光，终局氛围拉满！！',
+          '穿过上升气流环长按空格，鲲鹏滑翔直接起飞！',
+          '风暴教的抢信异兽群太凶了，飞高点甩开它们！',
+          '马上就要见到失踪的师父老驿了！',
+          '时间闭环的最后一封信，写着沈驿自己的名字！',
+          '天驿结局还是兽王结局？好期待终局二选一！'
+        ]
+      }
+    };
+
     /* ============================================================
-       4. GAME STATE & PERSISTENCE
+       4. GAME STATE & PERSISTENCE (Multi-Chapter LocalStorage)
        ============================================================ */
-    const SAVE_KEY = 'shanhai_yizhan_ch1_save_v1';
+    const SAVE_KEY = 'shanhai_yizhan_save_v2';
+    const LEGACY_SAVE_KEY = 'shanhai_yizhan_ch1_save_v1';
     function loadSave() {
-      try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch { return {}; }
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) return JSON.parse(raw);
+        const leg = localStorage.getItem(LEGACY_SAVE_KEY);
+        if (leg) {
+          const parsed = JSON.parse(leg);
+          return {
+            bestRank: parsed.bestRank || '',
+            beasts: parsed.beasts || [],
+            realm: '驿卒',
+            chaptersCompleted: parsed.bestRank ? { 1: { rank: parsed.bestRank, shuang: 180 } } : {},
+            endingsUnlocked: [],
+            totalShuang: parsed.bestRank ? 180 : 0
+          };
+        }
+        return {};
+      } catch { return {}; }
     }
     function writeSave(patch) {
       const cur = loadSave();
@@ -1184,11 +1686,13 @@
       return next;
     }
 
-    const TRACK_LENGTH = 2400; // meters/zhang to Qingyun Sect Gate
+    let TRACK_LENGTH = 2400; // dynamically set per chapter
     const LANE_LIMIT = 11.5;
 
     const state = {
-      phase: 'title', // title | chapter | hook | race | pause | fail | arrival | gacha | settlement | cliffhanger
+      chapter: 1, // 1 | 2 | 3
+      realm: '驿卒',
+      phase: 'title', // title | chapter | hook | race | pause | fail | arrival | gacha | settlement | cliffhanger | ending
       oil: 100,
       boost: 100,
       xinli: 0,
@@ -1210,6 +1714,12 @@
       drawnBeasts: [],
       firstDrawDone: false,
       choicePicked: null,
+      endingPicked: null,
+      rivals: [], // Ch2 NPC sect disciples
+      playerRank: 1,
+      breakthroughActive: false,
+      breakthroughTimer: 0,
+      updraftCount: 0,
       dialogueQueue: [],
       dialogueIdx: 0,
       dialogueOnDone: null,
@@ -4023,7 +4533,285 @@
     scene.add(distantGateGroup);
 
     /* ============================================================
-       8. DYNAMIC RACE ENTITIES (Oil, Xinli, Chests, Storm Walls, Chasers, Rival)
+       7b. CHAPTER 2 (KUNLUN SNOWSTORM) & CHAPTER 3 (GUIXU SEA EYE) 3D SETPIECES
+       ============================================================ */
+    // Chapter 2: Towering Kunlun Snow Peaks & Glacial Ice Spires
+    const kunlunGroup = new THREE.Group();
+    kunlunGroup.visible = false;
+    scene.add(kunlunGroup);
+    const kunlunPeaks = [];
+    const snowPeakMat = new THREE.MeshStandardMaterial({
+      map: rockPBR.map,
+      normalMap: rockPBR.normalMap,
+      roughnessMap: rockPBR.roughnessMap,
+      color: 0x8ec4e8,
+      emissive: 0x143352,
+      emissiveIntensity: 0.45,
+      roughness: 0.72,
+      metalness: 0.14
+    });
+    const glacierCrystalMat = new THREE.MeshStandardMaterial({
+      color: 0x62ceff,
+      emissive: 0x1674ad,
+      emissiveIntensity: 0.95,
+      roughness: 0.18,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.86
+    });
+    for (let i = 0; i < 28; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const peakG = new THREE.Group();
+      const h = 44 + (i % 5) * 16;
+      const r = 16 + (i % 4) * 5;
+      const peakMesh = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7, 1), snowPeakMat);
+      peakMesh.position.y = h * 0.5 - 18;
+      peakMesh.rotation.y = i * 0.9;
+      peakG.add(peakMesh);
+      if (i % 2 === 0) {
+        const spire = new THREE.Mesh(new THREE.OctahedronGeometry(2.6 + (i % 3) * 0.8, 0), glacierCrystalMat);
+        spire.scale.set(0.6, 2.8, 0.6);
+        spire.position.set(-side * (r * 0.68), 3.0 + (i % 3) * 2.0, 2);
+        spire.rotation.z = side * 0.22;
+        peakG.add(spire);
+      }
+      const px = side * (46 + (i % 4) * 20);
+      const pz = -(i / 28) * 520 + 25;
+      peakG.position.set(px, 0, pz);
+      peakG.userData = { initZ: pz };
+      kunlunGroup.add(peakG);
+      kunlunPeaks.push(peakG);
+    }
+
+    // Chapter 2: Breakthrough Sky-Pillar FX (天降异象光柱)
+    const breakthroughPillarGroup = new THREE.Group();
+    breakthroughPillarGroup.visible = false;
+    const btCoreBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.4, 3.2, 160, 16, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xffe484,
+        transparent: true,
+        opacity: 0.68,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    btCoreBeam.position.y = 75;
+    const btOuterBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(5.6, 7.2, 160, 16, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x52d4ff,
+        transparent: true,
+        opacity: 0.32,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    btOuterBeam.position.y = 75;
+    const btRings = [];
+    for (let r = 0; r < 3; r++) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(4.2 + r * 2.4, 0.22, 8, 32),
+        new THREE.MeshBasicMaterial({
+          color: r % 2 === 0 ? 0xffdd75 : 0x70e4ff,
+          transparent: true,
+          opacity: 0.82,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 1.5 + r * 3.8;
+      breakthroughPillarGroup.add(ring);
+      btRings.push(ring);
+    }
+    breakthroughPillarGroup.add(btCoreBeam, btOuterBeam);
+    scene.add(breakthroughPillarGroup);
+
+    // Chapter 3: Guixu Sea Eye Colossal Vortex & Golden Rune Pillars
+    const guixuGroup = new THREE.Group();
+    guixuGroup.visible = false;
+    scene.add(guixuGroup);
+    const guixuVortexOuter = new THREE.Mesh(
+      new THREE.PlaneGeometry(340, 340),
+      new THREE.MeshBasicMaterial({
+        map: whirlpoolTex,
+        color: 0x1d4d8f,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false
+      })
+    );
+    guixuVortexOuter.rotation.x = -Math.PI / 2;
+    guixuVortexOuter.position.set(0, -10.2, -175);
+    const guixuVortexGold = new THREE.Mesh(
+      new THREE.PlaneGeometry(170, 170),
+      new THREE.MeshBasicMaterial({
+        map: whirlpoolTex,
+        color: 0xf5be52,
+        transparent: true,
+        opacity: 0.56,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    guixuVortexGold.rotation.x = -Math.PI / 2;
+    guixuVortexGold.position.set(0, -9.4, -175);
+    const guixuHaloRing = new THREE.Mesh(
+      new THREE.TorusGeometry(92, 1.8, 10, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0xffcf6e,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    guixuHaloRing.rotation.x = Math.PI / 2;
+    guixuHaloRing.position.set(0, -8.5, -175);
+    guixuGroup.add(guixuVortexOuter, guixuVortexGold, guixuHaloRing);
+    // Abyssal golden-blue light pillars flanking the horizon
+    [[-95, -240], [95, -240], [-145, -160], [145, -160]].forEach(([px, pz], idx) => {
+      const col = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.5, 6.5, 190, 10, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: idx % 2 === 0 ? 0xf5c458 : 0x3b82f6,
+          transparent: true,
+          opacity: 0.24,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      col.position.set(px, 60, pz);
+      guixuGroup.add(col);
+    });
+
+    function applyChapterTheme(ch) {
+      const isCh1 = ch === 1;
+      const isCh2 = ch === 2;
+      const isCh3 = ch === 3;
+
+      kunlunGroup.visible = isCh2;
+      guixuGroup.visible = isCh3;
+      breakthroughPillarGroup.visible = false;
+
+      // Toggle peach blossom trees (Ch1 iconic look only) & floating islands
+      peachTrees.forEach((t) => { t.visible = isCh1; });
+      instPeachCanopies.visible = isCh1;
+      instPeachTrunks.visible = isCh1;
+      floatingIslandsGroup.visible = !isCh2;
+
+      if (isCh1) {
+        // Exact original Chapter 1 Qingqiu Peach-Storm palette
+        scene.background.setHex(0x1c2934);
+        scene.fog.color.setHex(0x465e6e);
+        scene.fog.density = 0.00115;
+        skyMat.uniforms.topColor.value.setHex(0x05090e);
+        skyMat.uniforms.midColor.value.setHex(0x0f1a23);
+        skyMat.uniforms.horizonColor.value.setHex(0x23333f);
+        skyMat.uniforms.stormColor.value.setHex(0x080f16);
+        hemiLight.color.setHex(0x8fb4c8);
+        hemiLight.groundColor.setHex(0x1a2a33);
+        hemiLight.intensity = 1.5;
+        sunLight.color.setHex(0xc4dcea);
+        sunLight.intensity = 2.4;
+        warmBackLight.color.setHex(0x5e8298);
+        rimLight.color.setHex(0x3a647c);
+        roadMat.color.setHex(0xd8e2e8);
+        curbStoneMat.color.setHex(0x6c808e);
+        cliffMat.color.setHex(0x566a78);
+        edgeGoldMat.color.setHex(0xd4923a);
+        edgeGoldMat.emissive.setHex(0x703b08);
+        riverMat.color.setHex(0x5c7788);
+        riverMat.emissive.setHex(0x0c1822);
+        cloudSeaUpperMat.color.setHex(0x8ea9ba);
+        mistRibbonMat.color.setHex(0xa8c2d2);
+        mistLowMat.color.setHex(0xc8dce8);
+        farStormMat.color.setHex(0xcbdbe6);
+        farIslandsMat.color.setHex(0xc2d4df);
+        farCloudMat.color.setHex(0xb6ccd9);
+        petalPoints.material.color.setHex(0xffffff);
+        petalPoints.material.size = 0.42;
+        petalPoints.material.opacity = 0.52;
+        whirlpoolGroup.visible = true;
+        whirlpoolGroup.position.set(82, -7.8, -165);
+        whirlpoolGroup.scale.setScalar(1.0);
+      } else if (isCh2) {
+        // Chapter 2: Kunlun Snow Mountain Ice-Blue Storm
+        scene.background.setHex(0x142c47);
+        scene.fog.color.setHex(0x628fb2);
+        scene.fog.density = 0.00128;
+        skyMat.uniforms.topColor.value.setHex(0x06162b);
+        skyMat.uniforms.midColor.value.setHex(0x163c63);
+        skyMat.uniforms.horizonColor.value.setHex(0x5d95bc);
+        skyMat.uniforms.stormColor.value.setHex(0x0e2a47);
+        hemiLight.color.setHex(0xcceeff);
+        hemiLight.groundColor.setHex(0x284b6e);
+        hemiLight.intensity = 1.85;
+        sunLight.color.setHex(0xe8f8ff);
+        sunLight.intensity = 2.65;
+        warmBackLight.color.setHex(0x70b8e8);
+        rimLight.color.setHex(0x4cb8f0);
+        roadMat.color.setHex(0xc4e2f7);
+        curbStoneMat.color.setHex(0x78a8c8);
+        cliffMat.color.setHex(0x4c7394);
+        edgeGoldMat.color.setHex(0x62d6ff);
+        edgeGoldMat.emissive.setHex(0x13689c);
+        riverMat.color.setHex(0x78a8cc);
+        riverMat.emissive.setHex(0x122f4a);
+        cloudSeaUpperMat.color.setHex(0xbde4ff);
+        mistRibbonMat.color.setHex(0xcceeff);
+        mistLowMat.color.setHex(0xe4f6ff);
+        farStormMat.color.setHex(0x88c8f5);
+        farIslandsMat.color.setHex(0xb8dcf5);
+        farCloudMat.color.setHex(0xd4eeff);
+        petalPoints.material.color.setHex(0xdcf5ff);
+        petalPoints.material.size = 0.56;
+        petalPoints.material.opacity = 0.78;
+        whirlpoolGroup.visible = false;
+      } else if (isCh3) {
+        // Chapter 3: Guixu Sea Eye — Dark Abyssal Blue + Radiant Gold
+        scene.background.setHex(0x050e20);
+        scene.fog.color.setHex(0x102748);
+        scene.fog.density = 0.00108;
+        skyMat.uniforms.topColor.value.setHex(0x020612);
+        skyMat.uniforms.midColor.value.setHex(0x081a38);
+        skyMat.uniforms.horizonColor.value.setHex(0x1d3f6e);
+        skyMat.uniforms.stormColor.value.setHex(0x040d1e);
+        hemiLight.color.setHex(0x72a6e8);
+        hemiLight.groundColor.setHex(0x2e210e);
+        hemiLight.intensity = 1.45;
+        sunLight.color.setHex(0xffd478);
+        sunLight.intensity = 2.55;
+        warmBackLight.color.setHex(0xf2b238);
+        rimLight.color.setHex(0x2a66c4);
+        roadMat.color.setHex(0x8ca4c4);
+        curbStoneMat.color.setHex(0x425c82);
+        cliffMat.color.setHex(0x283e5e);
+        edgeGoldMat.color.setHex(0xffc954);
+        edgeGoldMat.emissive.setHex(0xb87410);
+        riverMat.color.setHex(0x102c52);
+        riverMat.emissive.setHex(0x07152b);
+        cloudSeaUpperMat.color.setHex(0x2c568c);
+        mistRibbonMat.color.setHex(0x4876ad);
+        mistLowMat.color.setHex(0xd6aa54);
+        farStormMat.color.setHex(0x6c96cc);
+        farIslandsMat.color.setHex(0x6e8cb8);
+        farCloudMat.color.setHex(0x4d73a3);
+        petalPoints.material.color.setHex(0xffd97a);
+        petalPoints.material.size = 0.52;
+        petalPoints.material.opacity = 0.72;
+        whirlpoolGroup.visible = true;
+        whirlpoolGroup.position.set(0, -8.5, -175);
+        whirlpoolGroup.scale.setScalar(1.55);
+      }
+    }
+
+    /* ============================================================
+       8. DYNAMIC RACE ENTITIES (Oil, Xinli, Chests, Storm Walls, Chasers, Rivals, Updrafts)
        ============================================================ */
     const entityGroup = new THREE.Group();
     scene.add(entityGroup);
@@ -4033,6 +4821,8 @@
     function clearEntities() {
       entities.forEach(e => entityGroup.remove(e.mesh));
       entities = [];
+      state.rivals.forEach(r => entityGroup.remove(r.mesh));
+      state.rivals = [];
       nextSpawnZ = -65;
     }
 
@@ -4065,36 +4855,164 @@
       entities.push({ type: 'xinli', mesh: g, x, y: 1.75, z, radius: 1.45, hit: false });
     }
 
-    function spawnChest(x, z) {
+    function spawnChest(x, z, isSupreme = false) {
       const g = new THREE.Group();
+      const scale = isSupreme ? 1.45 : 1.0;
       const box = new THREE.Mesh(
-        new THREE.BoxGeometry(1.5, 1.15, 1.15),
-        new THREE.MeshStandardMaterial({ color: 0xc28127, emissive: 0x522e04, metalness: 0.5, roughness: 0.3 })
+        new THREE.BoxGeometry(1.5 * scale, 1.15 * scale, 1.15 * scale),
+        new THREE.MeshStandardMaterial({
+          color: isSupreme ? 0x52d8ff : 0xc28127,
+          emissive: isSupreme ? 0x166894 : 0x522e04,
+          metalness: 0.6,
+          roughness: 0.25
+        })
       );
-      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.3, 1.24), goldMat);
-      lid.position.y = 0.62;
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.62 * scale, 0.3 * scale, 1.24 * scale), goldMat);
+      lid.position.y = 0.62 * scale;
       const beam = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.25, 0.9, 9, 8, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0xffe285, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+        new THREE.CylinderGeometry(0.32 * scale, 1.05 * scale, isSupreme ? 18 : 9, 8, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: isSupreme ? 0x7ceeff : 0xffe285,
+          transparent: true,
+          opacity: isSupreme ? 0.42 : 0.25,
+          side: THREE.DoubleSide
+        })
       );
-      beam.position.y = 4.5;
+      beam.position.y = isSupreme ? 9 : 4.5;
       g.add(box, lid, beam);
-      g.position.set(x, 0.75, z);
+      g.position.set(x, 0.75 * scale, z);
       entityGroup.add(g);
-      entities.push({ type: 'chest', mesh: g, x, y: 1.0, z, radius: 1.75, hit: false });
+      entities.push({
+        type: 'chest',
+        isSupreme,
+        mesh: g,
+        x, y: 1.0 * scale, z,
+        radius: isSupreme ? 2.4 : 1.75,
+        hit: false
+      });
     }
 
-    function spawnStormWall(x, z, lowJumpable = false) {
+    function spawnTreasureRelic(x, z) {
+      // 天材地宝 (Kunlun Spirit Lotus / Crystal Relic)
+      const g = new THREE.Group();
+      const core = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.85, 0),
+        new THREE.MeshStandardMaterial({ color: 0x7ef7ff, emissive: 0x1d88a8, emissiveIntensity: 0.9, roughness: 0.2, metalness: 0.4 })
+      );
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(1.25, 0.09, 6, 18),
+        new THREE.MeshBasicMaterial({ color: 0xffe082 })
+      );
+      halo.rotation.x = Math.PI / 3;
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.65, 8, 8, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x8ef5ff, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
+      );
+      beam.position.y = 4;
+      g.add(core, halo, beam);
+      g.position.set(x, 1.55, z);
+      entityGroup.add(g);
+      entities.push({ type: 'relic', mesh: g, x, y: 1.55, z, radius: 1.75, hit: false });
+    }
+
+    function spawnUpdraftRing(x, y, z) {
+      // Chapter 3: Glowing Golden-Cyan Updraft Ring for long Sea-Eye gliding
+      const g = new THREE.Group();
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(2.65, 0.24, 10, 28),
+        new THREE.MeshBasicMaterial({ color: 0xffe07d })
+      );
+      const innerRing = new THREE.Mesh(
+        new THREE.TorusGeometry(2.1, 0.12, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0x6ce8ff, transparent: true, opacity: 0.85 })
+      );
+      const windCol = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.4, 2.2, 10, 12, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0x62d8ff,
+          transparent: true,
+          opacity: 0.18,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      windCol.position.y = -2.5;
+      g.add(ring, innerRing, windCol);
+      g.position.set(x, y, z);
+      entityGroup.add(g);
+      entities.push({ type: 'updraft', mesh: g, x, y, z, radius: 3.1, hit: false });
+    }
+
+    function spawnRivalDisciples() {
+      // Chapter 2: 3 Visible NPC Sect Disciples racing & snatching treasures
+      const specs = [
+        { name: '青云宗·陆沉', color: 0x4cc9ff, robe: 0x1b4d78, startX: -6.5, baseSpeed: 31.2, startDist: 28 },
+        { name: '玄冰阁·冷霜', color: 0xc592ff, robe: 0x3b2466, startX: 6.5, baseSpeed: 32.1, startDist: 44 },
+        { name: '风暴教·墨煞', color: 0xff6b7a, robe: 0x4a1624, startX: 0, baseSpeed: 30.6, startDist: 16 }
+      ];
+      specs.forEach((sp, idx) => {
+        const g = new THREE.Group();
+        // Flying spirit sword board
+        const sword = new THREE.Mesh(
+          new THREE.BoxGeometry(0.75, 0.14, 4.4),
+          new THREE.MeshStandardMaterial({ color: sp.color, emissive: sp.color, emissiveIntensity: 0.65, metalness: 0.7, roughness: 0.2 })
+        );
+        sword.position.y = 0.85;
+        // Disciple silhouette body + flowing cloak
+        const body = new THREE.Mesh(
+          new THREE.ConeGeometry(0.68, 2.3, 6),
+          new THREE.MeshStandardMaterial({ color: sp.robe, emissive: sp.robe, emissiveIntensity: 0.35, roughness: 0.5 })
+        );
+        body.position.y = 2.05;
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.36, 8, 8),
+          new THREE.MeshStandardMaterial({ color: 0xf2dfc8, roughness: 0.6 })
+        );
+        head.position.y = 3.35;
+        const aura = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: warmGlowTex,
+            color: sp.color,
+            transparent: true,
+            opacity: 0.78,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        aura.scale.set(4.5, 4.5, 1);
+        aura.position.set(0, 2.0, 0.4);
+        g.add(sword, body, head, aura);
+        g.position.set(sp.startX, 0.5, -sp.startDist);
+        entityGroup.add(g);
+        state.rivals.push({
+          idx,
+          name: sp.name,
+          color: sp.color,
+          mesh: g,
+          x: sp.startX,
+          distance: sp.startDist,
+          speed: sp.baseSpeed,
+          baseSpeed: sp.baseSpeed,
+          targetX: sp.startX,
+          chests: 0
+        });
+      });
+    }
+
+    function spawnStormWall(x, z, lowJumpable = false, slideSpeed = 0) {
       const g = new THREE.Group();
       const h = lowJumpable ? 2.1 : 6.2;
       const w = lowJumpable ? 8.2 : 5.4;
+      const isIce = state.chapter === 2;
+      const isAbyss = state.chapter === 3;
       const wall = new THREE.Mesh(
         new THREE.BoxGeometry(w, h, 1.3),
         new THREE.MeshStandardMaterial({
           map: stormTex,
-          color: 0x263848,
-          emissive: 0x1a3e54,
-          emissiveIntensity: 0.85,
+          color: isIce ? 0x2c78ad : (isAbyss ? 0x162d54 : 0x263848),
+          emissive: isIce ? 0x2692d4 : (isAbyss ? 0x264b8a : 0x1a3e54),
+          emissiveIntensity: isIce ? 1.15 : 0.85,
           transparent: true,
           opacity: 0.88
         })
@@ -4102,13 +5020,24 @@
       wall.position.y = h / 2;
       const rim = new THREE.Mesh(
         new THREE.BoxGeometry(w + 0.35, 0.26, 1.5),
-        new THREE.MeshBasicMaterial({ color: 0x9ce2ff })
+        new THREE.MeshBasicMaterial({ color: isIce ? 0x9cf0ff : (isAbyss ? 0xffcf6e : 0x9ce2ff) })
       );
       rim.position.y = h;
       g.add(wall, rim);
       g.position.set(x, 0, z);
       entityGroup.add(g);
-      entities.push({ type: 'storm', mesh: g, x, z, halfW: w * 0.48, height: h, hit: false });
+      entities.push({
+        type: 'storm',
+        mesh: g,
+        x,
+        baseX: x,
+        z,
+        halfW: w * 0.48,
+        height: h,
+        slideSpeed,
+        slidePhase: Math.random() * Math.PI * 2,
+        hit: false
+      });
     }
 
     function spawnChaserBeast(x, z) {
@@ -4202,37 +5131,87 @@
         const laneXs = [-7.5, 0, 7.5];
         const r = Math.random();
 
-        // Storm wall obstacle
-        if (r < 0.42 + progress * 0.16) {
-          const low = Math.random() < 0.38;
-          const x = laneXs[Math.floor(Math.random() * 3)];
-          spawnStormWall(x, nextSpawnZ, low);
-          // Place a helpful collectible in an open lane or above low wall
-          if (low) {
-            spawnXinliScroll(x, nextSpawnZ);
-          } else {
+        if (state.chapter === 2) {
+          // Chapter 2: Denser/faster ice-blue storm walls + abundant chests & relics for rival competition
+          if (progress > 0.82 && progress < 0.88 && !entities.some(e => e.isSupreme)) {
+            spawnChest(0, nextSpawnZ, true);
+            spawnOilOrb(-6, nextSpawnZ - 8);
+            spawnOilOrb(6, nextSpawnZ - 8);
+          } else if (r < 0.48 + progress * 0.14) {
+            const low = Math.random() < 0.35;
+            const x = laneXs[Math.floor(Math.random() * 3)];
+            const slide = (!low && Math.random() < 0.45) ? (2.6 + progress * 2.2) : 0;
+            spawnStormWall(x, nextSpawnZ, low, slide);
             const safeX = laneXs.filter(lx => lx !== x)[Math.floor(Math.random() * 2)];
-            if (Math.random() < 0.55) spawnOilOrb(safeX, nextSpawnZ - 4);
-            else spawnXinliScroll(safeX, nextSpawnZ - 4);
+            if (Math.random() < 0.5) spawnOilOrb(safeX, nextSpawnZ - 4);
+            else spawnTreasureRelic(safeX, nextSpawnZ - 4);
+          } else if (r < 0.78) {
+            // Chest or 天材地宝 for rival race!
+            const x = laneXs[Math.floor(Math.random() * 3)];
+            if (Math.random() < 0.58) spawnChest(x, nextSpawnZ, false);
+            else spawnTreasureRelic(x, nextSpawnZ);
+            const oilX = laneXs.filter(lx => lx !== x)[0];
+            if (Math.random() < 0.48) spawnOilOrb(oilX, nextSpawnZ - 5);
+          } else {
+            const x = (Math.random() - 0.5) * 13;
+            spawnChaserBeast(x, nextSpawnZ);
+            spawnOilOrb(-x * 0.5, nextSpawnZ - 6);
           }
-        } else if (r < 0.64) {
-          // Chaser beast (抢信异兽)
-          const x = (Math.random() - 0.5) * 14;
-          spawnChaserBeast(x, nextSpawnZ);
-          spawnOilOrb(-x * 0.6, nextSpawnZ - 6);
-        } else if (r < 0.78) {
-          // Secret Realm Chest (秘境宝箱)
-          const x = laneXs[Math.floor(Math.random() * 3)];
-          spawnChest(x, nextSpawnZ);
+          nextSpawnZ -= (21 + Math.random() * 11 - progress * 4);
+        } else if (state.chapter === 3) {
+          // Chapter 3: Sea-Eye Updraft Rings (long aerial glide) + Multi-Beast Chaser Swarms
+          if (r < 0.36) {
+            // Updraft ring + aerial oil/xinli trail
+            const x = laneXs[Math.floor(Math.random() * 3)];
+            spawnUpdraftRing(x, 3.0, nextSpawnZ);
+            spawnXinliScroll(x, nextSpawnZ - 12);
+            spawnOilOrb(x, nextSpawnZ - 22);
+          } else if (r < 0.68) {
+            // Chaser beast swarm (2-3 beasts pursuing in formation!)
+            const leadX = laneXs[Math.floor(Math.random() * 3)];
+            spawnChaserBeast(leadX, nextSpawnZ);
+            spawnChaserBeast(leadX === 0 ? -7 : -leadX, nextSpawnZ - 6);
+            if (progress > 0.35) spawnChaserBeast(0, nextSpawnZ - 12);
+            spawnOilOrb(leadX === 0 ? 7.5 : 0, nextSpawnZ - 4);
+          } else if (r < 0.88) {
+            const low = Math.random() < 0.55;
+            const x = laneXs[Math.floor(Math.random() * 3)];
+            spawnStormWall(x, nextSpawnZ, low, low ? 0 : 2.2);
+            spawnUpdraftRing(laneXs.filter(lx => lx !== x)[0], 2.8, nextSpawnZ - 8);
+          } else {
+            const x = laneXs[Math.floor(Math.random() * 3)];
+            spawnChest(x, nextSpawnZ, false);
+            spawnOilOrb(x, nextSpawnZ - 10);
+          }
+          nextSpawnZ -= (24 + Math.random() * 12 - progress * 4);
         } else {
-          // Scenic line of oil + xinli
-          const x = laneXs[Math.floor(Math.random() * 3)];
-          spawnOilOrb(x, nextSpawnZ);
-          spawnXinliScroll(x, nextSpawnZ - 8);
-          spawnXinliScroll(x, nextSpawnZ - 16);
+          // Chapter 1: Original Qingqiu track distribution (preserved)
+          if (r < 0.42 + progress * 0.16) {
+            const low = Math.random() < 0.38;
+            const x = laneXs[Math.floor(Math.random() * 3)];
+            spawnStormWall(x, nextSpawnZ, low, 0);
+            if (low) {
+              spawnXinliScroll(x, nextSpawnZ);
+            } else {
+              const safeX = laneXs.filter(lx => lx !== x)[Math.floor(Math.random() * 2)];
+              if (Math.random() < 0.55) spawnOilOrb(safeX, nextSpawnZ - 4);
+              else spawnXinliScroll(safeX, nextSpawnZ - 4);
+            }
+          } else if (r < 0.64) {
+            const x = (Math.random() - 0.5) * 14;
+            spawnChaserBeast(x, nextSpawnZ);
+            spawnOilOrb(-x * 0.6, nextSpawnZ - 6);
+          } else if (r < 0.78) {
+            const x = laneXs[Math.floor(Math.random() * 3)];
+            spawnChest(x, nextSpawnZ, false);
+          } else {
+            const x = laneXs[Math.floor(Math.random() * 3)];
+            spawnOilOrb(x, nextSpawnZ);
+            spawnXinliScroll(x, nextSpawnZ - 8);
+            spawnXinliScroll(x, nextSpawnZ - 16);
+          }
+          nextSpawnZ -= (26 + Math.random() * 14 - progress * 5);
         }
-
-        nextSpawnZ -= (26 + Math.random() * 14 - progress * 5);
       }
     }
 
@@ -4246,6 +5225,7 @@
       gacha: document.getElementById('screen-gacha'),
       settlement: document.getElementById('screen-settlement'),
       cliffhanger: document.getElementById('screen-cliffhanger'),
+      ending: document.getElementById('screen-ending'),
       pause: document.getElementById('screen-pause'),
       fail: document.getElementById('screen-fail')
     };
@@ -4272,10 +5252,20 @@
     function updateSaveBadge() {
       const s = loadSave();
       const badge = document.getElementById('save-badge');
-      if (s.bestRank) {
-        badge.textContent = `本地存档 · 最高评价：${s.bestRank} 级 · 已契约异兽：${(s.beasts || []).join(' / ') || '老驳'}`;
+      const done = s.chaptersCompleted || {};
+      const realm = s.realm || '驿卒';
+      const endings = s.endingsUnlocked || [];
+      const ch1El = document.getElementById('ch1-status');
+      const ch2El = document.getElementById('ch2-status');
+      const ch3El = document.getElementById('ch3-status');
+      if (ch1El) ch1El.textContent = done[1] ? `已通关 · ${done[1].rank}级 (${done[1].shuang}爽度)` : '已解锁 · 建议从本章开始';
+      if (ch2El) ch2El.textContent = done[2] ? `已通关 · ${done[2].rank}级 (${done[2].shuang}爽度)` : '已解锁 · 评审可直接试玩';
+      if (ch3El) ch3El.textContent = done[3] ? `已通关 · 已达成 ${endings.length}/2 结局` : '已解锁 · 评审可直接试玩';
+      if (s.bestRank || Object.keys(done).length > 0) {
+        const clearedCnt = Object.keys(done).length;
+        badge.textContent = `本地存档 · 境界：${realm} · 已通关 ${clearedCnt}/3 章 · 异兽：${(s.beasts || []).join(' / ') || '老驳'}`;
       } else {
-        badge.textContent = '';
+        badge.textContent = '提示：三章默认全开放方便试玩，推荐按 第一章 → 第二章 → 第三章 顺序体验完整剧情';
       }
     }
     updateSaveBadge();
@@ -4343,26 +5333,53 @@
 
       if (line.danmaku) burstDanmaku(line.danmaku, 'jade', 420);
 
+      // Chapter 2: Trigger Breakthrough Sky-Pillar FX on the breakthrough dialogue line
+      if (line.triggerBreakthrough) {
+        triggerBreakthroughFX();
+      }
+
       if (line.isChoice) {
         choiceListEl.innerHTML = '';
-        SLAP_CHOICES.forEach((c) => {
+        const choicePool = line.choicesKey === 'ch2'
+          ? CH2_SLAP_CHOICES
+          : (line.choicesKey === 'ch3' ? CH3_FINAL_CHOICES : SLAP_CHOICES);
+        choicePool.forEach((c) => {
           const b = document.createElement('button');
           b.className = 'choice-btn';
           b.innerHTML = `<span class="choice-tag">${c.tag}</span>${c.text}`;
           b.addEventListener('click', (ev) => {
             ev.stopPropagation();
-            sound.playSlap();
+            if (line.choicesKey === 'ch3') {
+              sound.playBreakthrough();
+              state.endingPicked = c;
+              state.realm = c.finalRealm;
+            } else {
+              sound.playSlap();
+            }
             state.shuang += c.shuang;
             state.choicePicked = c;
             choiceListEl.style.display = 'none';
             burstDanmaku(c.danmaku, 'gold', 230);
+            const followUpLine = line.choicesKey === 'ch2'
+              ? {
+                  speaker: '驿灯器灵',
+                  faction: '境界突破 · 坐标拼合',
+                  text: '【境界已稳固为「驿使」！昆仑玄晶坐标融入驿灯，师父的归墟坐标碎片已拼出一半！】请前往昆仑秘境回执结算！'
+                }
+              : (line.choicesKey === 'ch3'
+                ? {
+                    speaker: '老驿（师父留言）',
+                    faction: '归墟海眼 · 终局收束',
+                    text: '「沈驿，最后一封写着你名字的信已闭环送达。风雪终会停歇，而只要驿灯不灭，山海人间便永远有路可通——去吧，我的好徒儿！」'
+                  }
+                : {
+                    speaker: '驿灯器灵',
+                    faction: '天驿签到奖励',
+                    text: '【第一封信送达青云宗！爽度大幅提升！】获得「上古异兽蛋 × 1」，请立即前往孵化祭坛缔结契约！'
+                  });
             state.dialogueQueue = [
               { speaker: c.replySpeaker, faction: c.replyFaction, text: c.reply },
-              {
-                speaker: '驿灯器灵',
-                faction: '天驿签到奖励',
-                text: '【第一封信送达青云宗！爽度大幅提升！】获得「上古异兽蛋 × 1」，请立即前往孵化祭坛缔结契约！'
-              }
+              followUpLine
             ];
             state.dialogueIdx = 0;
             renderDialogueLine();
@@ -4398,26 +5415,67 @@
       }
     });
 
-    function startChapter1() {
+    function triggerBreakthroughFX() {
+      state.realm = '驿使';
+      state.breakthroughActive = true;
+      state.breakthroughTimer = 4.2;
+      sound.playBreakthrough();
+      const playerZ = -TRACK_LENGTH;
+      breakthroughPillarGroup.position.set(0, 0, playerZ + 14);
+      breakthroughPillarGroup.visible = true;
+      const btBanner = document.getElementById('breakthrough-banner');
+      if (btBanner) {
+        btBanner.classList.add('show');
+        setTimeout(() => btBanner.classList.remove('show'), 2800);
+      }
+      document.getElementById('hud-realm-tag').textContent = '驿使';
+    }
+
+    let chapterIntroTimer = null;
+    function startChapter(ch = 1) {
       sound.unlock();
-      sound.playBell(392.0, 1.1, 0.14);
+      sound.playBell(ch === 1 ? 392.0 : (ch === 2 ? 440.0 : 523.25), 1.1, 0.14);
+      clearTimeout(chapterIntroTimer);
+      state.chapter = ch;
+      const cfg = CHAPTER_CONFIGS[ch] || CHAPTER_CONFIGS[1];
+      TRACK_LENGTH = cfg.trackLength;
       state.phase = 'chapter';
-      state.drawnBeasts = [];
-      state.firstDrawDone = false;
       state.choicePicked = null;
+      state.endingPicked = null;
+      state.breakthroughActive = false;
+      state.breakthroughTimer = 0;
+      const saved = loadSave();
+      state.realm = ch === 1 ? '驿卒' : (ch === 2 ? (saved.realm === '天驿' || saved.realm === '山海兽王' ? saved.realm : '驿卒') : (saved.realm === '天驿' || saved.realm === '山海兽王' ? saved.realm : '驿使'));
+      state.drawnBeasts = Array.isArray(saved.beasts) && saved.beasts.length ? [...saved.beasts] : [];
+      if (ch === 1) {
+        state.drawnBeasts = [];
+        state.firstDrawDone = false;
+      } else if (!state.drawnBeasts.includes('SSR 鲲鹏·团子')) {
+        state.drawnBeasts.push('SSR 鲲鹏·团子');
+      }
+
+      applyChapterTheme(ch);
       resetWorldPositions();
       clearEntities();
       gateGroup.visible = false;
-      setScreen('chapter');
-      spawnDanmaku('《山海驿站：最后一封信》第一章开启！', 'gold');
 
-      setTimeout(() => {
+      document.getElementById('chapter-num').textContent = cfg.numText;
+      document.getElementById('chapter-title-brush').textContent = cfg.titleText;
+      document.getElementById('chapter-sub').textContent = cfg.subText;
+      setScreen('chapter');
+      spawnDanmaku(`《山海驿站：最后一封信》第${ch === 1 ? '一' : (ch === 2 ? '二' : '三')}章开启！`, 'gold');
+
+      chapterIntroTimer = setTimeout(() => {
         if (state.phase !== 'chapter') return;
         state.phase = 'hook';
-        startDialogue(HOOK_DIALOGUES, () => {
+        startDialogue(cfg.hookDialogues, () => {
           beginRace();
         });
-      }, 2600);
+      }, 2400);
+    }
+
+    function startChapter1() {
+      startChapter(1);
     }
 
     function resetWorldPositions() {
@@ -4446,7 +5504,10 @@
       stormWallGroup.position.z = 0;
       floatingIslandsGroup.position.z = 0;
       riverGroup.position.z = 0;
-      whirlpoolGroup.position.z = -165;
+      whirlpoolGroup.position.z = state.chapter === 3 ? -175 : -165;
+      guixuGroup.position.z = 0;
+      kunlunPeaks.forEach((p) => { p.position.z = p.userData.initZ; });
+      breakthroughPillarGroup.visible = false;
       kunpengGroup.position.set(-55, 56, -245);
       kunpengFlyoverGroup.visible = false;
       kunpengShadowMesh.visible = false;
@@ -4464,14 +5525,16 @@
     }
 
     function beginRace() {
+      const cfg = CHAPTER_CONFIGS[state.chapter] || CHAPTER_CONFIGS[1];
+      TRACK_LENGTH = cfg.trackLength;
       state.phase = 'race';
       state.oil = 100;
       state.boost = 100;
-      state.xinli = 60;
+      state.xinli = state.chapter === 1 ? 60 : (state.chapter === 2 ? 120 : 200);
       state.chests = 0;
       state.shuang = 20;
       state.distance = 0;
-      state.speed = 28;
+      state.speed = state.chapter === 2 ? 30 : (state.chapter === 3 ? 29 : 28);
       state.raceElapsed = 0;
       state.playerX = 0;
       state.playerY = 0;
@@ -4481,33 +5544,75 @@
       state.isBoosting = false;
       state.invulnTimer = 0;
       state.shakeTimer = 0;
+      state.playerRank = 1;
+      state.updraftCount = 0;
       state.ambientDanmakuTimer = 1.6;
       state.kunpengEvent = { active: false, progress: 0, cooldown: 9.0, count: 0 };
+      applyChapterTheme(state.chapter);
       resetWorldPositions();
       clearEntities();
       populateTrackAhead(0);
+
+      // Chapter 2: Spawn 3 rival sect disciples & enable HUD rank row
+      const rankRowEl = document.getElementById('hud-rank-row');
+      if (state.chapter === 2) {
+        spawnRivalDisciples();
+        rankRowEl.classList.add('active');
+        for (let i = 0; i < 3; i++) {
+          const dot = document.getElementById(`rival-dot-${i}`);
+          if (dot) dot.style.display = 'block';
+        }
+      } else {
+        rankRowEl.classList.remove('active');
+        for (let i = 0; i < 3; i++) {
+          const dot = document.getElementById(`rival-dot-${i}`);
+          if (dot) dot.style.display = 'none';
+        }
+      }
+
+      document.getElementById('hud-route-label').textContent = cfg.routeLabel;
+      document.getElementById('hud-realm-tag').textContent = state.realm;
 
       gateGroup.visible = true;
       gateGroup.position.set(0, 0, -TRACK_LENGTH);
 
       setScreen('race');
-      showToast('启程！将第一封信送往青云宗山门');
-      // Immediately visible lively danmaku during play
-      spawnDanmaku('青绿山海绝美！桃花瓣飘起来了！', 'jade', 0.28);
-      spawnDanmaku('冲冲冲！骑异兽直闯青云宗山门！', 'gold', 0.14);
-      spawnDanmaku('远处风暴墙和浮空仙岛压迫感拉满！', '', 0.04);
+      showToast(cfg.startToast);
+      if (state.chapter === 1) {
+        spawnDanmaku('青绿山海绝美！桃花瓣飘起来了！', 'jade', 0.28);
+        spawnDanmaku('冲冲冲！骑异兽直闯青云宗山门！', 'gold', 0.14);
+        spawnDanmaku('远处风暴墙和浮空仙岛压迫感拉满！', '', 0.04);
+      } else if (state.chapter === 2) {
+        spawnDanmaku('昆仑雪山冰蓝风暴太帅了！和第一章完全不同！', 'jade', 0.28);
+        spawnDanmaku('三名宗门弟子冲出去了！快去截胡秘境宝箱！', 'gold', 0.14);
+      } else {
+        spawnDanmaku('归墟海眼巨漩涡+暗蓝金光，终局史诗感拉满！', 'gold', 0.28);
+        spawnDanmaku('穿过金色上升气流环按住空格，鲲鹏滑翔起飞！', 'jade', 0.14);
+      }
       setTimeout(() => {
-        if (state.phase === 'race') spawnDanmaku('记得捡灯油，按空格跳跃滑翔、Shift疾驰！', 'jade');
+        if (state.phase === 'race') {
+          spawnDanmaku(
+            state.chapter === 3
+              ? '善用上升气流环长距滑翔，躲开抢信异兽群！'
+              : '记得捡灯油，按空格跳跃滑翔、Shift疾驰！',
+            'jade'
+          );
+        }
       }, 900);
     }
 
     function arriveAtGate() {
+      const cfg = CHAPTER_CONFIGS[state.chapter] || CHAPTER_CONFIGS[1];
       state.phase = 'arrival';
       sound.setWind(0);
       sound.playSlap();
-      showToast('抵达青云宗山门！');
-      startDialogue(ARRIVAL_DIALOGUES, () => {
-        openGachaScreen();
+      showToast(`抵达${cfg.destLabel}！`);
+      startDialogue(cfg.arrivalDialogues, () => {
+        if (state.chapter === 1) {
+          openGachaScreen();
+        } else {
+          openSettlement();
+        }
       });
     }
 
@@ -4607,41 +5712,122 @@
        12. SETTLEMENT & CLIFFHANGER
        ============================================================ */
     function openSettlement() {
+      const cfg = CHAPTER_CONFIGS[state.chapter] || CHAPTER_CONFIGS[1];
       state.phase = 'settlement';
       sound.playCollect('chest');
       const sec = Math.floor(state.raceElapsed);
       const mm = String(Math.floor(sec / 60)).padStart(2, '0');
       const ss = String(sec % 60).padStart(2, '0');
       const oilPct = Math.round(state.oil);
-      const totalShuang = Math.round(state.shuang + oilPct * 0.4 + state.chests * 20);
+      const rankBonus = (state.chapter === 2 && state.playerRank === 1) ? 45 : 0;
+      const totalShuang = Math.round(state.shuang + oilPct * 0.4 + state.chests * 20 + rankBonus);
       const rank = totalShuang >= 175 ? 'S' : (totalShuang >= 120 ? 'A' : 'B');
 
+      document.getElementById('settle-subtitle').textContent = cfg.settleSubtitle;
+      document.getElementById('settle-heading').textContent = cfg.settleHeading;
       document.getElementById('settle-rank').textContent = rank;
       document.getElementById('settle-time').textContent = `${mm}:${ss}`;
       document.getElementById('settle-oil').textContent = `${oilPct}%`;
-      document.getElementById('settle-xinli').textContent = `${Math.floor(state.xinli)} / ${state.chests}箱`;
+      document.getElementById('settle-xinli').textContent = state.chapter === 2
+        ? `${Math.floor(state.xinli)} / 第${state.playerRank}名·${state.chests}宝`
+        : `${Math.floor(state.xinli)} / ${state.chests}箱`;
       document.getElementById('settle-shuang').textContent = `${rank} 级 (${totalShuang})`;
-      document.getElementById('settle-beasts').textContent = state.drawnBeasts.join('、') || 'SSR 鲲鹏·团子';
+      document.getElementById('settle-realm').textContent = state.realm;
+      const beastsText = state.drawnBeasts.join('、') || 'SSR 鲲鹏·团子';
+      document.getElementById('settle-beasts').textContent = beastsText;
       document.getElementById('settle-comment').textContent =
-        rank === 'S' ? '御风破障、当众打脸青云长老、一发入魂 SSR 鲲鹏，堪称天驿传说！' :
-        rank === 'A' ? '稳渡风暴墙，信件安然送达，山海驿站威名初显！' :
-        '险象环生送达第一封信，驿灯不灭，来日再战！';
+        state.chapter === 2
+          ? (rank === 'S'
+              ? '冰蓝风暴中力压三派天骄、夺得昆仑玄晶当众突破驿使，爽度封神！'
+              : '破冰夺宝，成功晋升驿使，师父的归墟坐标已拼出一半！')
+          : state.chapter === 3
+            ? `跨越归墟海眼巨漩涡，送达「沈驿亲启」最后一封信，达成【${state.endingPicked ? state.endingPicked.endingTitle : '新代天驿'}】！`
+            : (rank === 'S'
+                ? '御风破障、当众打脸青云长老、一发入魂 SSR 鲲鹏，堪称天驿传说！'
+                : (rank === 'A' ? '稳渡风暴墙，信件安然送达，山海驿站威名初显！' : '险象环生送达第一封信，驿灯不灭，来日再战！'));
+      document.getElementById('btn-to-cliffhanger').textContent = cfg.settleBtnText;
 
+      // Persist multi-chapter progress to localStorage
       const prev = loadSave();
       const rankOrder = { S: 3, A: 2, B: 1 };
       const bestRank = (!prev.bestRank || rankOrder[rank] > rankOrder[prev.bestRank]) ? rank : prev.bestRank;
-      const mergedBeasts = Array.from(new Set([...(prev.beasts || []), ...state.drawnBeasts]));
-      writeSave({ bestRank, beasts: mergedBeasts, lastPlayed: Date.now() });
+      const mergedBeasts = Array.from(new Set([...(prev.beasts || []), ...state.drawnBeasts, 'N 老驳', 'SR 九尾狐·小九']));
+      const chaptersCompleted = { ...(prev.chaptersCompleted || {}) };
+      const prevCh = chaptersCompleted[state.chapter];
+      chaptersCompleted[state.chapter] = {
+        rank: (!prevCh || rankOrder[rank] >= rankOrder[prevCh.rank]) ? rank : prevCh.rank,
+        shuang: Math.max(prevCh ? (prevCh.shuang || 0) : 0, totalShuang),
+        time: `${mm}:${ss}`
+      };
+      const realmOrder = { '驿卒': 1, '驿使': 2, '驿将': 3, '天驿': 4, '山海兽王': 4 };
+      const bestRealm = (!prev.realm || (realmOrder[state.realm] || 1) >= (realmOrder[prev.realm] || 1)) ? state.realm : prev.realm;
+      const endingsUnlocked = Array.from(new Set([
+        ...(prev.endingsUnlocked || []),
+        ...(state.endingPicked ? [state.endingPicked.endingId] : [])
+      ]));
+      const sumShuang = Object.values(chaptersCompleted).reduce((acc, c) => acc + (c.shuang || 0), 0);
+      writeSave({
+        bestRank,
+        beasts: mergedBeasts,
+        realm: bestRealm,
+        chaptersCompleted,
+        endingsUnlocked,
+        totalShuang: sumShuang,
+        lastPlayed: Date.now()
+      });
       updateSaveBadge();
 
       setScreen('settlement');
     }
 
+    function openEndingScreen() {
+      state.phase = 'ending';
+      sound.playSSR();
+      const s = loadSave();
+      const end = state.endingPicked || CH3_FINAL_CHOICES[0];
+      document.getElementById('ending-route-badge').textContent = end.endingBadge;
+      document.getElementById('ending-title').textContent = end.endingTitle;
+      document.getElementById('ending-epilogue').textContent = end.epilogue;
+      document.getElementById('ending-total-shuang').textContent = `${s.totalShuang || state.shuang} 分`;
+      document.getElementById('ending-final-realm').textContent = end.finalRealm;
+      document.getElementById('ending-unlocked-count').textContent = `${(s.endingsUnlocked || [end.endingId]).length} / 2 结局`;
+
+      const codexEl = document.getElementById('ending-codex');
+      codexEl.innerHTML = '';
+      const beasts = Array.from(new Set([...(s.beasts || []), 'N 老驳', 'SR 九尾狐·小九', 'SSR 鲲鹏·团子']));
+      beasts.forEach((b) => {
+        const chip = document.createElement('span');
+        chip.className = 'codex-chip';
+        chip.textContent = b;
+        codexEl.appendChild(chip);
+      });
+
+      setScreen('ending');
+      burstDanmaku(['《山海驿站：最后一封信》全书完！！', '天路重开，感谢追更！！', '可以重玩第三章解锁另一结局哦！'], 'gold', 320);
+    }
+
     document.getElementById('btn-to-cliffhanger').addEventListener('click', () => {
+      const cfg = CHAPTER_CONFIGS[state.chapter] || CHAPTER_CONFIGS[1];
+      if (state.chapter === 3) {
+        openEndingScreen();
+        return;
+      }
       state.phase = 'cliffhanger';
       sound.playBell(261.63, 1.8, 0.14);
+      document.getElementById('cliff-lines').innerHTML = cfg.cliffLines;
+      document.getElementById('cliff-main').textContent = cfg.cliffMain;
+      const nextBtn = document.getElementById('btn-next-chapter');
+      if (cfg.nextChapter) {
+        nextBtn.style.display = 'inline-block';
+        nextBtn.textContent = cfg.nextBtnText;
+      } else {
+        nextBtn.style.display = 'none';
+      }
       setScreen('cliffhanger');
-      spawnDanmaku('卡点断章？！作者快更第二章！！', 'gold');
+      spawnDanmaku(
+        state.chapter === 1 ? '卡点断章？！快进第二章昆仑风暴！！' : '坐标拼出一半！快进第三章归墟海眼！！',
+        'gold'
+      );
     });
 
     /* ============================================================
@@ -4724,24 +5910,36 @@
       }
     }
 
-    document.getElementById('btn-start').addEventListener('click', startChapter1);
+    document.getElementById('btn-start').addEventListener('click', () => startChapter(1));
+    document.getElementById('btn-ch1').addEventListener('click', () => startChapter(1));
+    document.getElementById('btn-ch2').addEventListener('click', () => startChapter(2));
+    document.getElementById('btn-ch3').addEventListener('click', () => startChapter(3));
+    document.getElementById('btn-next-chapter').addEventListener('click', () => {
+      const cfg = CHAPTER_CONFIGS[state.chapter];
+      if (cfg && cfg.nextChapter) startChapter(cfg.nextChapter);
+    });
     document.getElementById('btn-hud-pause').addEventListener('click', togglePause);
     document.getElementById('btn-resume').addEventListener('click', togglePause);
     document.getElementById('btn-restart-race').addEventListener('click', beginRace);
     document.getElementById('btn-retry-race').addEventListener('click', beginRace);
-    document.getElementById('btn-restart-all').addEventListener('click', startChapter1);
+    document.getElementById('btn-restart-all').addEventListener('click', () => startChapter(state.chapter));
+    document.getElementById('btn-ending-replay-ch3').addEventListener('click', () => startChapter(3));
+    document.getElementById('btn-ending-replay-ch1').addEventListener('click', () => startChapter(1));
 
     function goTitle() {
       state.phase = 'title';
       sound.setWind(0);
+      applyChapterTheme(1);
       resetWorldPositions();
       clearEntities();
       gateGroup.visible = false;
       setScreen('title');
+      updateSaveBadge();
     }
     document.getElementById('btn-pause-title').addEventListener('click', goTitle);
     document.getElementById('btn-fail-title').addEventListener('click', goTitle);
     document.getElementById('btn-back-title').addEventListener('click', goTitle);
+    document.getElementById('btn-ending-title').addEventListener('click', goTitle);
 
     const toggleDanmaku = () => { danmakuEnabled = !danmakuEnabled; syncToggleLabels(); };
     const toggleSound = () => {
@@ -4793,26 +5991,30 @@
         state.boost = Math.min(100, state.boost + 18 * dt);
       }
 
-      // Forward speed
-      let targetSpeed = 28 + (state.distance / TRACK_LENGTH) * 8;
+      // Forward speed (chapter-tuned pacing: ~75-95s per chapter)
+      const baseSpeed = state.chapter === 2 ? 30 : (state.chapter === 3 ? 29.5 : 28);
+      let targetSpeed = baseSpeed + (state.distance / TRACK_LENGTH) * (state.chapter === 2 ? 10 : 8.5);
       if (state.keys.up) targetSpeed += 5;
       if (state.keys.down) targetSpeed -= 7;
       if (state.isBoosting) targetSpeed += 17;
+      if (state.chapter === 3 && state.isGliding) targetSpeed += 5.5; // Kunpeng wind glide boost
       state.speed += (targetSpeed - state.speed) * Math.min(1, dt * 5);
 
       // Lateral steering
-      const steerSpeed = 16.5;
+      const steerSpeed = state.chapter === 3 && state.isGliding ? 18.5 : 16.5;
       let moveX = 0;
       if (state.keys.left) moveX -= 1;
       if (state.keys.right) moveX += 1;
       state.playerX = Math.max(-LANE_LIMIT, Math.min(LANE_LIMIT, state.playerX + moveX * steerSpeed * dt));
 
-      // Jump & Glide physics
+      // Jump & Glide physics (Chapter 3 features extended Kunpeng aerial gliding)
       if (!state.isGrounded) {
         state.isGliding = state.keys.jump && state.playerVy < 0;
-        const gravity = state.isGliding ? -9.5 : -32;
+        const glideGravity = state.chapter === 3 ? -4.2 : -9.5;
+        const glideTerminalVy = state.chapter === 3 ? -1.85 : -3.2;
+        const gravity = state.isGliding ? glideGravity : -32;
         state.playerVy += gravity * dt;
-        if (state.isGliding && state.playerVy < -3.2) state.playerVy = -3.2;
+        if (state.isGliding && state.playerVy < glideTerminalVy) state.playerVy = glideTerminalVy;
         state.playerY += state.playerVy * dt;
         if (state.playerY <= 0) {
           state.playerY = 0;
@@ -4844,15 +6046,20 @@
           continue;
         }
 
-        if (e.type === 'oil' || e.type === 'xinli') {
+        if (e.type === 'oil' || e.type === 'xinli' || e.type === 'relic') {
           e.mesh.rotation.y += dt * 2.4;
           e.mesh.position.y = e.y + Math.sin(nowSec * 3.5 + e.z) * 0.25;
         } else if (e.type === 'chest') {
           e.mesh.rotation.y += dt * 1.1;
+        } else if (e.type === 'updraft') {
+          e.mesh.rotation.z += dt * 1.6;
+        } else if (e.type === 'storm' && e.slideSpeed > 0) {
+          e.x = Math.max(-9.0, Math.min(9.0, e.baseX + Math.sin(nowSec * 1.9 + e.slidePhase) * e.slideSpeed * 1.6));
+          e.mesh.position.x = e.x;
         } else if (e.type === 'chaser') {
           e.x += e.vx * dt;
           if (Math.abs(e.x) > LANE_LIMIT - 1.5) e.vx *= -1;
-          e.z += 7.5 * dt; // swoops toward player
+          e.z += (state.chapter === 3 ? 9.5 : 7.5) * dt; // faster swarm swoop in Ch3
           e.mesh.position.set(e.x, e.y + Math.sin(nowSec * 6 + i) * 0.45, e.z);
           if (e.wL && e.wR) {
             const flap = Math.sin(nowSec * 12 + i) * 0.42;
@@ -4870,30 +6077,47 @@
           if (dx < e.halfW + 0.85 && dzDist < 1.55 && state.playerY < e.height - 0.35) {
             e.hit = true;
             if (state.invulnTimer <= 0) {
-              state.oil = Math.max(0, state.oil - 22);
-              state.speed = Math.max(14, state.speed * 0.58);
+              const dmg = state.chapter === 2 ? 20 : 22;
+              state.oil = Math.max(0, state.oil - dmg);
+              state.speed = Math.max(15, state.speed * 0.62);
               state.invulnTimer = 1.1;
               state.shakeTimer = 0.35;
               sound.playHit();
-              showToast('撞上风暴墙！灯油 -22');
-              spawnDanmaku('就这？撞风暴墙了！快跳啊！', 'storm');
+              showToast(state.chapter === 2 ? `撞上冰蓝风暴墙！灯油 -${dmg}` : `撞上风暴墙！灯油 -${dmg}`);
+              spawnDanmaku(state.chapter === 2 ? '昆仑风暴墙太密了！快躲开别被宗门弟子反超！' : '就这？撞风暴墙了！快跳啊！', 'storm');
             }
           }
         } else if (e.type === 'chaser') {
           if (dx < e.radius + 0.7 && dzDist < 1.8 && Math.abs(state.playerY + 1.2 - e.y) < 1.9) {
             e.hit = true;
             if (state.invulnTimer <= 0) {
-              state.oil = Math.max(0, state.oil - 18);
+              state.oil = Math.max(0, state.oil - 16);
               state.invulnTimer = 1.0;
               state.shakeTimer = 0.3;
               sound.playHit();
-              showToast('遭抢信异兽袭扰！灯油 -18');
-              spawnDanmaku('风暴教的抢信异兽太阴了！快开疾驰甩开它！', 'storm');
+              showToast('遭抢信异兽袭扰！灯油 -16');
+              spawnDanmaku(state.chapter === 3 ? '抢信异兽群太凶了！快穿气流环飞高甩开它们！' : '风暴教的抢信异兽太阴了！快开疾驰甩开它！', 'storm');
+            }
+          }
+        } else if (e.type === 'updraft') {
+          if (dx < e.radius + 1.2 && dzDist < 2.6 && Math.abs(state.playerY + 1.4 - e.y) < 3.6) {
+            e.hit = true;
+            state.isGrounded = false;
+            state.playerVy = 17.2;
+            state.boost = Math.min(100, state.boost + 24);
+            state.oil = Math.min(100, state.oil + 10);
+            state.xinli += 35;
+            state.shuang += 20;
+            state.updraftCount += 1;
+            sound.playUpdraft();
+            showToast('穿过上升气流环！鲲鹏乘风滑翔 · 灯油+10%');
+            if (state.updraftCount % 2 === 1) {
+              spawnDanmaku('借归墟气流环高空滑翔！把异兽群甩在脚下666！', 'gold');
             }
           }
         } else {
-          // Collectibles
-          if (dx < e.radius + 0.9 && dzDist < 2.2 && Math.abs(state.playerY + 1.1 - e.y) < 2.4) {
+          // Collectibles (oil, xinli, chest, relic)
+          if (dx < e.radius + 0.9 && dzDist < 2.2 && Math.abs(state.playerY + 1.1 - e.y) < 2.6) {
             e.hit = true;
             entityGroup.remove(e.mesh);
             entities.splice(i, 1);
@@ -4904,17 +6128,86 @@
             } else if (e.type === 'xinli') {
               state.xinli += 25;
               sound.playCollect('xinli');
-            } else if (e.type === 'chest') {
-              state.xinli += 80;
-              state.oil = Math.min(100, state.oil + 14);
+            } else if (e.type === 'relic') {
+              state.xinli += 65;
+              state.oil = Math.min(100, state.oil + 12);
               state.chests += 1;
-              state.shuang += 25;
+              state.shuang += 28;
               sound.playCollect('chest');
-              showToast('抢到秘境宝箱！信力 +80');
-              burstDanmaku(['抢机缘成功！宗门弟子气哭了哈哈哈', '宝箱到手，抽卡稳了！'], 'gold', 240);
+              showToast('抢到天材地宝！信力 +65 · 爽度 +28');
+              burstDanmaku(['截胡宗门弟子！天材地宝到手！', '玄冰阁弟子脸都绿了哈哈哈'], 'gold', 240);
+            } else if (e.type === 'chest') {
+              const isSup = !!e.isSupreme;
+              state.xinli += isSup ? 150 : 80;
+              state.oil = Math.min(100, state.oil + (isSup ? 25 : 14));
+              state.chests += 1;
+              state.shuang += isSup ? 60 : 25;
+              sound.playCollect('chest');
+              showToast(isSup ? '夺得秘境至宝·昆仑玄晶！信力 +150' : '抢到秘境宝箱！信力 +80');
+              burstDanmaku(
+                isSup
+                  ? ['昆仑玄晶到手！！准备当众境界突破驿使！！', '三派天骄彻底破防哈哈哈666！']
+                  : ['抢机缘成功！宗门弟子气哭了哈哈哈', '宝箱到手，爽度飙升！'],
+                'gold',
+                240
+              );
             }
           }
         }
+      }
+
+      // Chapter 2: Update 3 NPC Sect Disciples racing & competing for chests/relics
+      if (state.chapter === 2 && state.rivals.length > 0) {
+        let rank = 1;
+        state.rivals.forEach((rv, idx) => {
+          // Gentle competitive rubber-banding so rivals stay visible & thrilling, yet player can beat them
+          const gap = state.distance - rv.distance;
+          let targetSpd = rv.baseSpeed + Math.sin(nowSec * 1.1 + idx * 2.1) * 2.4;
+          if (gap > 65) targetSpd += 4.5;
+          else if (gap < -55) targetSpd -= 5.2;
+          rv.speed += (targetSpd - rv.speed) * Math.min(1, dt * 2.5);
+          rv.distance = Math.min(TRACK_LENGTH - 12, rv.distance + rv.speed * dt);
+          const rvZ = -rv.distance;
+
+          // Steer toward nearest upcoming chest/relic
+          let nearestTreasure = null;
+          let bestDz = 45;
+          for (let k = 0; k < entities.length; k++) {
+            const e = entities[k];
+            if (!e.hit && (e.type === 'chest' || e.type === 'relic') && !e.isSupreme) {
+              const dAhead = rvZ - e.z;
+              if (dAhead > 0 && dAhead < bestDz) {
+                bestDz = dAhead;
+                nearestTreasure = e;
+              }
+            }
+          }
+          if (nearestTreasure) {
+            rv.targetX = nearestTreasure.x;
+          } else if (Math.random() < dt * 0.7) {
+            rv.targetX = [-7.2, 0, 7.2][Math.floor(Math.random() * 3)];
+          }
+          rv.x += (rv.targetX - rv.x) * Math.min(1, dt * 2.8);
+          rv.mesh.position.set(rv.x, 0.55 + Math.sin(nowSec * 5 + idx) * 0.22, rvZ);
+          rv.mesh.rotation.z = -(rv.targetX - rv.x) * 0.04;
+
+          // Check if rival snatches a chest/relic before the player
+          if (nearestTreasure && Math.abs(rv.x - nearestTreasure.x) < 1.8 && Math.abs(rvZ - nearestTreasure.z) < 2.2) {
+            nearestTreasure.hit = true;
+            entityGroup.remove(nearestTreasure.mesh);
+            rv.chests += 1;
+            if (Math.abs(rv.distance - state.distance) < 95) {
+              spawnDanmaku(`${rv.name}抢走了一个宝箱！快开Shift疾驰反超！`, 'storm');
+            }
+          }
+
+          if (rv.distance > state.distance) rank += 1;
+          const dot = document.getElementById(`rival-dot-${idx}`);
+          if (dot) dot.style.left = Math.min(100, (rv.distance / TRACK_LENGTH) * 100) + '%';
+        });
+        state.playerRank = rank;
+        const rankValEl = document.getElementById('hud-rank-val');
+        if (rankValEl) rankValEl.textContent = `第 ${rank} / 4 名`;
       }
 
       // Recycle road, mountains, peach trees & mist ribbons relative to playerZ
@@ -4956,7 +6249,13 @@
       stormWallGroup.position.z = playerZ;
       floatingIslandsGroup.position.z = playerZ;
       riverGroup.position.z = playerZ;
-      whirlpoolGroup.position.z = playerZ - 165;
+      whirlpoolGroup.position.z = playerZ - (state.chapter === 3 ? 175 : 165);
+      guixuGroup.position.z = playerZ;
+      if (state.chapter === 2) {
+        kunlunPeaks.forEach((p) => {
+          if (p.position.z > playerZ + 55) p.position.z -= 520;
+        });
+      }
       kunpengGroup.position.z = playerZ - 245;
       sunLight.position.set(state.playerX - 70, 125, playerZ + 45);
       sunLight.target.position.set(state.playerX, 0, playerZ);
@@ -5044,11 +6343,13 @@
       // Wind sound
       sound.setWind((state.speed / 45) + (state.isGliding ? 0.3 : 0));
 
-      // Ambient reactive danmaku (calmer, less cluttered cadence during play)
+      // Ambient reactive danmaku (chapter-specific)
       state.ambientDanmakuTimer -= dt;
       if (state.ambientDanmakuTimer <= 0) {
         state.ambientDanmakuTimer = 3.8 + Math.random() * 2.4;
-        const line = AMBIENT_DANMAKU[Math.floor(Math.random() * AMBIENT_DANMAKU.length)];
+        const chCfg = CHAPTER_CONFIGS[state.chapter] || CHAPTER_CONFIGS[1];
+        const pool = chCfg.ambientDanmaku || AMBIENT_DANMAKU;
+        const line = pool[Math.floor(Math.random() * pool.length)];
         const stylePool = ['', 'jade', '', 'gold'];
         spawnDanmaku(line, stylePool[Math.floor(Math.random() * stylePool.length)]);
       }
@@ -5083,7 +6384,8 @@
 
       const rem = Math.max(0, Math.round(TRACK_LENGTH - state.distance));
       const pct = Math.min(100, (state.distance / TRACK_LENGTH) * 100);
-      distTextEl.textContent = `距青云宗山门 ${rem} 丈`;
+      const curCfg = CHAPTER_CONFIGS[state.chapter] || CHAPTER_CONFIGS[1];
+      distTextEl.textContent = `距${curCfg.destLabel} ${rem} 丈`;
       progressFillEl.style.width = pct + '%';
       progressMarkerEl.style.left = pct + '%';
 
@@ -5121,8 +6423,22 @@
       riverTex.offset.x += dt * 0.015;
 
       // Abyssal whirlpool / cloud vortex continuous spin
-      vortexDiscOuter.rotation.z -= dt * 0.28;
-      vortexDiscInner.rotation.z -= dt * 0.52;
+      vortexDiscOuter.rotation.z -= dt * (state.chapter === 3 ? 0.55 : 0.28);
+      vortexDiscInner.rotation.z -= dt * (state.chapter === 3 ? 0.95 : 0.52);
+      if (state.chapter === 3) {
+        guixuVortexOuter.rotation.z -= dt * 0.42;
+        guixuVortexGold.rotation.z += dt * 0.68;
+        guixuHaloRing.rotation.z -= dt * 0.35;
+      }
+      if (breakthroughPillarGroup.visible) {
+        btCoreBeam.rotation.y += dt * 2.4;
+        btOuterBeam.rotation.y -= dt * 1.6;
+        btRings.forEach((rg, idx) => {
+          rg.rotation.z += dt * (1.8 + idx * 0.6);
+          const sc = 1.0 + Math.sin(nowSec * 4.5 + idx) * 0.14;
+          rg.scale.set(sc, sc, 1);
+        });
+      }
 
       // Giant Kunpeng periodically soaring across the visible race storm sky
       kunpengGroup.position.x = -195 + ((nowSec * 18 + 140) % 390);
@@ -5140,19 +6456,34 @@
       farCloudTex.offset.x = (distProgress * 0.000185 + latShift * 0.0019 + nowSec * 0.0055) % 1;
 
       const segBlend = state.phase === 'race' ? Math.max(0, Math.min(1, (state.distance - 950) / 500)) : 0;
-      sectStormMat.opacity = segBlend * 0.88;
-      farStormMat.opacity = 0.96 - segBlend * 0.36;
-      farIslandsMat.color.setRGB(
-        0.76 - segBlend * 0.14,
-        0.83 - segBlend * 0.10,
-        0.87 + segBlend * 0.06
-      );
+      sectStormMat.opacity = state.chapter === 1 ? segBlend * 0.88 : (state.chapter === 2 ? 0.35 : 0.45);
+      farStormMat.opacity = state.chapter === 1 ? (0.96 - segBlend * 0.36) : 0.92;
+      if (state.chapter === 2) {
+        farIslandsMat.color.setRGB(0.72, 0.88, 1.0);
+      } else if (state.chapter === 3) {
+        farIslandsMat.color.setRGB(0.42 + segBlend * 0.14, 0.54 + segBlend * 0.08, 0.78);
+      } else {
+        farIslandsMat.color.setRGB(
+          0.76 - segBlend * 0.14,
+          0.83 - segBlend * 0.10,
+          0.87 + segBlend * 0.06
+        );
+      }
 
       // Storm lightning flash illuminates sky, storm pillars & jagged bolts
       const flash = Math.max(0, Math.sin(nowSec * 4.7) * Math.sin(nowSec * 13.3) - 0.48) * 2.1;
       skyMat.uniforms.lightningFlash.value = Math.min(0.85, flash);
       const stormBoost = 1.0 + Math.min(0.45, flash * 0.55);
-      farStormMat.color.setRGB(0.80 * stormBoost, 0.86 * stormBoost, 0.91 * stormBoost);
+      if (state.chapter === 2) {
+        farStormMat.color.setRGB(0.56 * stormBoost, 0.84 * stormBoost, 1.0 * stormBoost);
+        boltMat.color.setHex(0x9ceeff);
+      } else if (state.chapter === 3) {
+        farStormMat.color.setRGB((0.36 + flash * 0.35) * stormBoost, (0.52 + flash * 0.28) * stormBoost, 0.86 * stormBoost);
+        boltMat.color.setHex(0xffda78);
+      } else {
+        farStormMat.color.setRGB(0.80 * stormBoost, 0.86 * stormBoost, 0.91 * stormBoost);
+        boltMat.color.setHex(0xcceeff);
+      }
       stormLightning.intensity = 1.8 + flash * 7.5;
       boltMat.opacity = flash > 0.16 ? Math.min(0.95, flash * 1.15) : 0;
       if (flash > 0.16) {
@@ -5166,19 +6497,20 @@
         isl.position.y = isl.userData.baseY + Math.sin(nowSec * 0.7 + isl.userData.phase) * 2.2;
       });
 
-      // Subtle rose peach petals drifting near cliff edges (no white snow clutter in center view)
+      // Chapter-themed atmospheric particles (Ch1 rose petals, Ch2 Kunlun diagonal snow, Ch3 ascending golden motes)
       const pPos = petalGeo.attributes.position;
       const baseZ = state.phase === 'race' ? -state.distance : 0;
       const petalForward = state.phase === 'race' ? (state.speed * 0.85) : 6.5;
       for (let i = 0; i < PETAL_COUNT; i++) {
-        let px = pPos.getX(i) + Math.sin(nowSec * 1.8 + petalPhases[i]) * dt * 2.0;
-        let py = pPos.getY(i) - dt * (1.0 + (i % 3) * 0.3);
+        let px = pPos.getX(i) + (state.chapter === 2 ? -dt * 5.2 : Math.sin(nowSec * 1.8 + petalPhases[i]) * dt * 2.0);
+        let py = pPos.getY(i) + (state.chapter === 3 ? dt * (1.5 + (i % 3) * 0.4) : -dt * (state.chapter === 2 ? 2.4 : (1.0 + (i % 3) * 0.3)));
         let pz = pPos.getZ(i) + petalForward * dt;
 
-        if (py < 0.4 || pz > baseZ + 18) {
+        const outOfBounds = state.chapter === 3 ? (py > 18 || pz > baseZ + 18) : (py < 0.4 || pz > baseZ + 18);
+        if (outOfBounds) {
           const side = i % 2 === 0 ? -1 : 1;
           px = side * (9 + Math.random() * 24) + (state.phase === 'race' ? state.playerX * 0.3 : 0);
-          py = 6 + Math.random() * 10;
+          py = state.chapter === 3 ? (0.5 + Math.random() * 4) : (6 + Math.random() * 10);
           pz = baseZ - 20 - Math.random() * 90;
         }
         pPos.setXYZ(i, px, py, pz);
@@ -5272,6 +6604,7 @@
       resizePostFX();
     });
 
+    window.__shanhai = { state, updateRace };
     requestAnimationFrame(loop);
   </script>
 </body>
