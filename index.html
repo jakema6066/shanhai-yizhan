@@ -976,6 +976,42 @@
         const f = this.pentatonic[Math.floor(Math.random() * 5) + 2];
         this.playBell(f, 0.25, 0.08);
       }
+
+      playKunpengFlyover() {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        // Deep leviathan sub-bass horn + sweeping wind-wing gust
+        const osc = this.ctx.createOscillator();
+        const sub = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        sub.type = 'sine';
+        osc.frequency.setValueAtTime(92, now);
+        osc.frequency.exponentialRampToValueAtTime(48, now + 2.6);
+        sub.frequency.setValueAtTime(56, now);
+        sub.frequency.exponentialRampToValueAtTime(32, now + 2.8);
+
+        const filt = this.ctx.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.setValueAtTime(220, now);
+        filt.frequency.exponentialRampToValueAtTime(640, now + 0.9);
+        filt.frequency.exponentialRampToValueAtTime(140, now + 2.9);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.18, now + 0.7);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 3.1);
+
+        osc.connect(filt);
+        sub.connect(filt);
+        filt.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        sub.start(now);
+        osc.stop(now + 3.15);
+        sub.stop(now + 3.15);
+      }
     }
 
     const sound = new SoundEngine();
@@ -1170,6 +1206,7 @@
       invulnTimer: 0,
       shakeTimer: 0,
       ambientDanmakuTimer: 3,
+      kunpengEvent: { active: false, progress: 0, cooldown: 10.5, count: 0 },
       drawnBeasts: [],
       firstDrawDone: false,
       choicePicked: null,
@@ -1198,6 +1235,251 @@
 
     const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.5, 980);
     camera.position.set(0, 8.6, 16.5);
+
+    // --- Lightweight Post-Processing Pipeline (Bloom + FXAA + Vignette, auto-disabled on mobile/low FPS) ---
+    const isMobileDevice = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent)
+      || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+      || window.innerWidth < 768;
+    const postFX = {
+      enabled: !isMobileDevice,
+      autoDisabled: false,
+      fpsEMA: 60,
+      lowFpsAccum: 0,
+      warmupSec: 0
+    };
+
+    const rtOpts = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, type: THREE.UnsignedByteType };
+
+    function getPostSizes() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const w = Math.max(1, Math.floor(window.innerWidth * dpr));
+      const h = Math.max(1, Math.floor(window.innerHeight * dpr));
+      return { w, h, bw: Math.max(1, Math.floor(w / 4)), bh: Math.max(1, Math.floor(h / 4)) };
+    }
+    const initSizes = getPostSizes();
+    const sceneRT = new THREE.WebGLRenderTarget(initSizes.w, initSizes.h, { ...rtOpts, depthBuffer: true });
+    const bloomRT1 = new THREE.WebGLRenderTarget(initSizes.bw, initSizes.bh, { ...rtOpts, depthBuffer: false });
+    const bloomRT2 = new THREE.WebGLRenderTarget(initSizes.bw, initSizes.bh, { ...rtOpts, depthBuffer: false });
+
+    const postScene = new THREE.Scene();
+    const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const postQuadGeo = new THREE.PlaneGeometry(2, 2);
+
+    const postVert = `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.0, 1.0);
+      }
+    `;
+
+    // Pass A: Bright-pass threshold + horizontal 5-tap Gaussian blur
+    const bloomBrightHMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tDiffuse: { value: sceneRT.texture },
+        uTexel: { value: new THREE.Vector2(1 / initSizes.bw, 1 / initSizes.bh) },
+        uThreshold: { value: 0.66 }
+      },
+      vertexShader: postVert,
+      fragmentShader: `
+        uniform sampler2D tDiffuse;
+        uniform vec2 uTexel;
+        uniform float uThreshold;
+        varying vec2 vUv;
+        vec3 brightSample(vec2 uv) {
+          vec3 c = texture2D(tDiffuse, uv).rgb;
+          float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          float knee = 0.22;
+          float soft = clamp((lum - uThreshold + knee) / (2.0 * knee), 0.0, 1.0);
+          float contrib = max(soft * soft * knee, lum - uThreshold) / max(lum, 0.0001);
+          return c * max(0.0, contrib);
+        }
+        void main() {
+          vec2 dx = vec2(uTexel.x * 1.6, 0.0);
+          vec3 sum = brightSample(vUv) * 0.2941176;
+          sum += brightSample(vUv + dx * 1.0) * 0.2352941;
+          sum += brightSample(vUv - dx * 1.0) * 0.2352941;
+          sum += brightSample(vUv + dx * 2.2) * 0.1176471;
+          sum += brightSample(vUv - dx * 2.2) * 0.1176471;
+          gl_FragColor = vec4(sum, 1.0);
+        }
+      `,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false
+    });
+
+    // Pass B: Vertical 5-tap Gaussian blur
+    const bloomBlurVMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tDiffuse: { value: bloomRT1.texture },
+        uTexel: { value: new THREE.Vector2(1 / initSizes.bw, 1 / initSizes.bh) }
+      },
+      vertexShader: postVert,
+      fragmentShader: `
+        uniform sampler2D tDiffuse;
+        uniform vec2 uTexel;
+        varying vec2 vUv;
+        void main() {
+          vec2 dy = vec2(0.0, uTexel.y * 1.6);
+          vec3 sum = texture2D(tDiffuse, vUv).rgb * 0.2941176;
+          sum += texture2D(tDiffuse, vUv + dy * 1.0).rgb * 0.2352941;
+          sum += texture2D(tDiffuse, vUv - dy * 1.0).rgb * 0.2352941;
+          sum += texture2D(tDiffuse, vUv + dy * 2.2).rgb * 0.1176471;
+          sum += texture2D(tDiffuse, vUv - dy * 2.2).rgb * 0.1176471;
+          gl_FragColor = vec4(sum, 1.0);
+        }
+      `,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false
+    });
+
+    // Pass C: Combined FXAA + Additive Bloom + ACES Filmic Tone Mapping + Cinematic Vignette
+    const postCompositeMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tDiffuse: { value: sceneRT.texture },
+        tBloom: { value: bloomRT2.texture },
+        uInvRes: { value: new THREE.Vector2(1 / initSizes.w, 1 / initSizes.h) },
+        uBloomStrength: { value: 0.42 },
+        uVignette: { value: 0.34 },
+        uExposure: { value: 1.52 }
+      },
+      vertexShader: postVert,
+      fragmentShader: `
+        uniform sampler2D tDiffuse;
+        uniform sampler2D tBloom;
+        uniform vec2 uInvRes;
+        uniform float uBloomStrength;
+        uniform float uVignette;
+        uniform float uExposure;
+        varying vec2 vUv;
+
+        float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+
+        vec3 acesFilm(vec3 x) {
+          const float a = 2.51;
+          const float b = 0.03;
+          const float c = 2.43;
+          const float d = 0.59;
+          const float e = 0.14;
+          return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+        }
+
+        void main() {
+          // Lightweight FXAA (diagonal luma-guided edge anti-aliasing)
+          vec3 rgbNW = texture2D(tDiffuse, vUv + vec2(-1.0, -1.0) * uInvRes).rgb;
+          vec3 rgbNE = texture2D(tDiffuse, vUv + vec2( 1.0, -1.0) * uInvRes).rgb;
+          vec3 rgbSW = texture2D(tDiffuse, vUv + vec2(-1.0,  1.0) * uInvRes).rgb;
+          vec3 rgbSE = texture2D(tDiffuse, vUv + vec2( 1.0,  1.0) * uInvRes).rgb;
+          vec3 rgbM  = texture2D(tDiffuse, vUv).rgb;
+
+          float lumaNW = luma(rgbNW), lumaNE = luma(rgbNE);
+          float lumaSW = luma(rgbSW), lumaSE = luma(rgbSE);
+          float lumaM  = luma(rgbM);
+          float lumaMin = min(lumaM, min(min(lumaNW, lumaNE), min(lumaSW, lumaSE)));
+          float lumaMax = max(lumaM, max(max(lumaNW, lumaNE), max(lumaSW, lumaSE)));
+
+          vec2 dir;
+          dir.x = -((lumaNW + lumaNE) - (lumaSW + lumaSE));
+          dir.y =  ((lumaNW + lumaSW) - (lumaNE + lumaSE));
+          float dirReduce = max((lumaNW + lumaNE + lumaSW + lumaSE) * 0.03125, 0.0078125);
+          float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);
+          dir = clamp(dir * rcpDirMin, vec2(-4.0), vec2(4.0)) * uInvRes;
+
+          vec3 rgbA = 0.5 * (
+            texture2D(tDiffuse, vUv + dir * (1.0 / 3.0 - 0.5)).rgb +
+            texture2D(tDiffuse, vUv + dir * (2.0 / 3.0 - 0.5)).rgb
+          );
+          vec3 rgbB = rgbA * 0.5 + 0.25 * (
+            texture2D(tDiffuse, vUv + dir * -0.5).rgb +
+            texture2D(tDiffuse, vUv + dir *  0.5).rgb
+          );
+          float lumaB = luma(rgbB);
+          vec3 col = (lumaB < lumaMin || lumaB > lumaMax) ? rgbA : rgbB;
+
+          // Add soft bloom
+          vec3 bloom = texture2D(tBloom, vUv).rgb;
+          col += bloom * uBloomStrength;
+
+          // ACES Filmic tone mapping & sRGB output encoding
+          col = acesFilm(col * uExposure);
+          col = pow(col, vec3(1.0 / 2.2));
+
+          // Subtle cinematic vignette
+          vec2 p = vUv * 2.0 - 1.0;
+          float dist = dot(p, p);
+          float vig = 1.0 - smoothstep(0.42, 1.55, dist) * uVignette;
+          col *= vig;
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false
+    });
+
+    const postQuad = new THREE.Mesh(postQuadGeo, postCompositeMat);
+    postScene.add(postQuad);
+
+    function resizePostFX() {
+      const sz = getPostSizes();
+      sceneRT.setSize(sz.w, sz.h);
+      bloomRT1.setSize(sz.bw, sz.bh);
+      bloomRT2.setSize(sz.bw, sz.bh);
+      bloomBrightHMat.uniforms.uTexel.value.set(1 / sz.bw, 1 / sz.bh);
+      bloomBlurVMat.uniforms.uTexel.value.set(1 / sz.bw, 1 / sz.bh);
+      postCompositeMat.uniforms.uInvRes.value.set(1 / sz.w, 1 / sz.h);
+    }
+
+    function renderWithPostFX(rawDt) {
+      // Auto-disable post-processing if sustained low FPS or severe frame stall
+      const frameSec = Math.max(0.001, Math.min(2.0, rawDt));
+      postFX.warmupSec += frameSec;
+      const instFps = 1 / frameSec;
+      postFX.fpsEMA = postFX.fpsEMA * 0.84 + instFps * 0.16;
+      if (postFX.enabled) {
+        if (frameSec > 0.18) {
+          postFX.lowFpsAccum += 0.55;
+        } else if (postFX.warmupSec > 0.8 && postFX.fpsEMA < 28) {
+          postFX.lowFpsAccum += frameSec;
+        } else {
+          postFX.lowFpsAccum = Math.max(0, postFX.lowFpsAccum - frameSec * 0.5);
+        }
+        if (postFX.lowFpsAccum > 1.2) {
+          postFX.enabled = false;
+          postFX.autoDisabled = true;
+        }
+      }
+
+      if (!postFX.enabled) {
+        renderer.setRenderTarget(null);
+        renderer.render(scene, camera);
+        return;
+      }
+
+      // 1. Render main 3D scene to offscreen target
+      renderer.setRenderTarget(sceneRT);
+      renderer.render(scene, camera);
+
+      // 2. Quarter-res bright-pass + horizontal blur
+      postQuad.material = bloomBrightHMat;
+      renderer.setRenderTarget(bloomRT1);
+      renderer.render(postScene, postCam);
+
+      // 3. Quarter-res vertical blur
+      postQuad.material = bloomBlurVMat;
+      renderer.setRenderTarget(bloomRT2);
+      renderer.render(postScene, postCam);
+
+      // 4. Composite FXAA + Bloom + ACES + Vignette to screen
+      postCompositeMat.uniforms.uBloomStrength.value = state.isBoosting ? 0.52 : 0.40;
+      postCompositeMat.uniforms.uVignette.value = state.isBoosting ? 0.44 : 0.34;
+      postQuad.material = postCompositeMat;
+      renderer.setRenderTarget(null);
+      renderer.render(postScene, postCam);
+    }
 
     // --- Procedural PBR Canvas Textures (Diffuse + Normal + Roughness) & Storm PMREM Environment ---
     function setSRGB(tex) {
@@ -1883,6 +2165,127 @@
     const petalTex = makePetalTexture();
     const warmGlowTex = makeWarmGlowTexture();
 
+    // --- 2.5D Layered Sprite Helpers (Canvas Luma/Chroma Key + Feathered Edge Mask + Offset/Repeat AlphaMap) ---
+    function makeFeatheredAlphaMap(rx = 0.46, ry = 0.46) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.save();
+      ctx.translate(128, 128);
+      ctx.scale(rx / 0.5, ry / 0.5);
+      const g = ctx.createRadialGradient(0, 0, 42, 0, 0, 126);
+      g.addColorStop(0.0, '#ffffff');
+      g.addColorStop(0.68, '#ffffff');
+      g.addColorStop(0.88, '#888888');
+      g.addColorStop(1.0, '#000000');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, 126, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return new THREE.CanvasTexture(c);
+    }
+    const featheredAlphaMap = makeFeatheredAlphaMap(0.47, 0.47);
+
+    function createKeyedSpriteTexture(url, crop, opts = {}) {
+      const outW = opts.width || 512;
+      const outH = opts.height || 512;
+      const lumaLow = opts.lumaLow ?? 15;
+      const lumaHigh = opts.lumaHigh ?? 46;
+      const feather = opts.feather ?? 0.11;
+      const keepCenter = opts.keepCenter ?? 0.34;
+      const boostSat = opts.boostContrast ?? 1.08;
+
+      const c = document.createElement('canvas');
+      c.width = outW;
+      c.height = outH;
+      const tex = new THREE.CanvasTexture(c);
+      setSRGB(tex);
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, outW, outH);
+        const sx = Math.floor(crop.u0 * img.naturalWidth);
+        const sy = Math.floor(crop.v0 * img.naturalHeight);
+        const sw = Math.floor(crop.uW * img.naturalWidth);
+        const sh = Math.floor(crop.vH * img.naturalHeight);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+
+        try {
+          const imgData = ctx.getImageData(0, 0, outW, outH);
+          const d = imgData.data;
+          for (let y = 0; y < outH; y++) {
+            const ny = (y / outH) * 2 - 1;
+            const ey = Math.min(y / (outH * feather), (outH - 1 - y) / (outH * feather), 1);
+            for (let x = 0; x < outW; x++) {
+              const nx = (x / outW) * 2 - 1;
+              const ex = Math.min(x / (outW * feather), (outW - 1 - x) / (outW * feather), 1);
+              const rad = Math.hypot(nx * 0.96, ny * 0.96);
+              const ellipFade = Math.max(0, Math.min(1, (1.06 - rad) / 0.24));
+              const borderFade = Math.max(0, Math.min(1, Math.min(ex, ey))) * ellipFade;
+
+              const idx = (y * outW + x) * 4;
+              const r = d[idx], g = d[idx + 1], b = d[idx + 2];
+              const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+              const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+
+              // Preserve dark interior hair/scales/armor near center while cleanly keying dark studio backdrop
+              const centerProtect = Math.max(0, 1 - rad / (keepCenter + 0.36));
+              const effectiveLuma = luma + chroma * 0.55 + centerProtect * 24;
+              let keyAlpha = (effectiveLuma - lumaLow) / Math.max(1, lumaHigh - lumaLow);
+              keyAlpha = Math.max(0, Math.min(1, keyAlpha));
+              // Smoothstep alpha for clean anti-aliased silhouette
+              keyAlpha = keyAlpha * keyAlpha * (3 - 2 * keyAlpha);
+
+              const finalA = Math.round(keyAlpha * borderFade * 255);
+              if (finalA > 0 && boostSat !== 1.0) {
+                d[idx] = Math.min(255, Math.round(r * boostSat));
+                d[idx + 1] = Math.min(255, Math.round(g * boostSat));
+                d[idx + 2] = Math.min(255, Math.round(b * boostSat));
+              }
+              d[idx + 3] = finalA;
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+        } catch (err) {
+          // Fallback if tainted canvas: leave drawn image intact
+        }
+        tex.needsUpdate = true;
+      };
+      img.src = url;
+      return tex;
+    }
+
+    // Cropped & keyed 2.5D hero textures from existing concept art
+    const qiongqiSpriteTex = createKeyedSpriteTexture('assets/beasts.webp', {
+      u0: 0.305, v0: 0.165, uW: 0.185, vH: 0.61
+    }, { width: 512, height: 512, lumaLow: 16, lumaHigh: 44, feather: 0.12, keepCenter: 0.38, boostContrast: 1.12 });
+
+    const kunpengSpriteTex = createKeyedSpriteTexture('assets/beasts.webp', {
+      u0: 0.71, v0: 0.135, uW: 0.23, vH: 0.635
+    }, { width: 640, height: 512, lumaLow: 14, lumaHigh: 38, feather: 0.10, keepCenter: 0.34, boostContrast: 1.08 });
+
+    const shenyiSpriteTex = createKeyedSpriteTexture('assets/shenyi.webp', {
+      u0: 0.08, v0: 0.01, uW: 0.84, vH: 0.68
+    }, { width: 512, height: 640, lumaLow: 15, lumaHigh: 42, feather: 0.11, keepCenter: 0.42, boostContrast: 1.10 });
+
+    // Direct UV offset/repeat texture with feathered alphaMap for secondary 2.5D depth layer
+    const qiongqiRawLayerTex = new THREE.TextureLoader().load('assets/beasts.webp', (t) => {
+      setSRGB(t);
+      t.wrapS = THREE.ClampToEdgeWrapping;
+      t.wrapT = THREE.ClampToEdgeWrapping;
+      t.repeat.set(0.185, 0.61);
+      t.offset.set(0.305, 1.0 - 0.165 - 0.61);
+      t.needsUpdate = true;
+    });
+    setSRGB(qiongqiRawLayerTex);
+
     // Dark Brooding Storm-Cloud Sky Dome Shader (deep charcoal-slate clouds, subtle silver-blue rift, NO pale curtain)
     const skyGeo = new THREE.SphereGeometry(860, 44, 30);
     const skyMat = new THREE.ShaderMaterial({
@@ -2205,9 +2608,105 @@
     const kpWingL = createKunpengWing(-1);
     const kpWingR = createKunpengWing(1);
     kunpengGroup.add(kpWingL, kpWingR);
+
+    // Layered 2.5D Kunpeng concept-art silhouette plane enhancing distant soaring giant
+    const kpFarSprite = new THREE.Mesh(
+      new THREE.PlaneGeometry(118, 86),
+      new THREE.MeshBasicMaterial({
+        map: kunpengSpriteTex,
+        color: 0x9bb8c9,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false
+      })
+    );
+    kpFarSprite.position.set(0, 6, 0);
+    kpFarSprite.rotation.y = Math.PI * 0.45;
+    kunpengGroup.add(kpFarSprite);
+
     kunpengGroup.rotation.y = -Math.PI * 0.45;
     kunpengGroup.position.set(-55, 56, -245);
     scene.add(kunpengGroup);
+
+    // TIMED GIANT KUNPENG OVERHEAD FLYOVER EVENT (colossal 2.5D+3D leviathan + sweeping road shadow + storm clouds)
+    const kunpengFlyoverGroup = new THREE.Group();
+    const kpFlySpriteMain = new THREE.Mesh(
+      new THREE.PlaneGeometry(96, 68),
+      new THREE.MeshBasicMaterial({
+        map: kunpengSpriteTex,
+        color: 0xb6d2e4,
+        transparent: true,
+        opacity: 0.96,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false
+      })
+    );
+    kpFlySpriteMain.rotation.x = 0.42; // tilted slightly downward so rider sees colossal wingspan overhead
+    const kpFlySpriteDepth = new THREE.Mesh(
+      new THREE.PlaneGeometry(108, 76),
+      new THREE.MeshBasicMaterial({
+        map: kunpengSpriteTex,
+        color: 0x264458,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false
+      })
+    );
+    kpFlySpriteDepth.position.set(0, 2.2, -3.5);
+    kpFlySpriteDepth.rotation.x = 0.42;
+    kunpengFlyoverGroup.add(kpFlySpriteMain, kpFlySpriteDepth);
+
+    // Billowing storm cloud wake trailing behind Kunpeng's massive wings
+    const kpWakeClouds = [];
+    for (let kc = 0; kc < 5; kc++) {
+      const wake = new THREE.Mesh(
+        new THREE.PlaneGeometry(46 + kc * 9, 20 + kc * 4),
+        new THREE.MeshBasicMaterial({
+          map: mistTex,
+          color: 0x8eb2c8,
+          transparent: true,
+          opacity: 0.46 - kc * 0.06,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        })
+      );
+      wake.position.set((kc - 2) * 18, -4 - (kc % 2) * 3, -10 - kc * 8);
+      wake.rotation.x = -0.35;
+      kunpengFlyoverGroup.add(wake);
+      kpWakeClouds.push(wake);
+    }
+    kunpengFlyoverGroup.visible = false;
+    scene.add(kunpengFlyoverGroup);
+
+    // Sweeping dark leviathan shadow cast across the basalt causeway during flyover
+    const kpShadowCanvas = document.createElement('canvas');
+    kpShadowCanvas.width = 256; kpShadowCanvas.height = 256;
+    const kpsCtx = kpShadowCanvas.getContext('2d');
+    const kpsGrad = kpsCtx.createRadialGradient(128, 128, 18, 128, 128, 122);
+    kpsGrad.addColorStop(0.0, 'rgba(3, 8, 14, 0.78)');
+    kpsGrad.addColorStop(0.55, 'rgba(5, 12, 20, 0.48)');
+    kpsGrad.addColorStop(1.0, 'rgba(5, 12, 20, 0.0)');
+    kpsCtx.fillStyle = kpsGrad;
+    kpsCtx.fillRect(0, 0, 256, 256);
+    const kpShadowTex = new THREE.CanvasTexture(kpShadowCanvas);
+    const kunpengShadowMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(66, 84),
+      new THREE.MeshBasicMaterial({
+        map: kpShadowTex,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false
+      })
+    );
+    kunpengShadowMesh.rotation.x = -Math.PI / 2;
+    kunpengShadowMesh.position.set(0, 0.14, -40);
+    kunpengShadowMesh.visible = false;
+    scene.add(kunpengShadowMesh);
 
     // FLOATING CLIFF ISLANDS WITH CRAGGY UNDERSIDES, WARM PAVILIONS & PEACH CLUSTERS
     const floatingIslandsGroup = new THREE.Group();
@@ -2663,9 +3162,9 @@
     }
     const instancedPools = [];
 
-    // 1) INSTANCED PEACH BLOSSOM GROVES (Textured alpha-cutout crossed planes + dark gnarled trunks)
+    // 1) INSTANCED PEACH BLOSSOM GROVES (Textured alpha-cutout crossed planes + dark gnarled trunks — high density)
     const PEACH_SPAN_Z = 520;
-    const PEACH_COUNT = 132;
+    const PEACH_COUNT = 216;
     const peachTrunkGeo = new THREE.CylinderGeometry(0.16, 0.42, 4.4, 6);
     const peachTrunkMat = new THREE.MeshStandardMaterial({ color: 0x1e1316, roughness: 0.94 });
     const instPeachTrunks = new THREE.InstancedMesh(peachTrunkGeo, peachTrunkMat, PEACH_COUNT);
@@ -2674,19 +3173,19 @@
     const peachCanopyItems = [];
 
     for (let i = 0; i < PEACH_COUNT; i++) {
-      // Richer peach blossom terraces on right cliff rim (matching world-epic.webp) + dense left accents
+      // Lush overhanging peach blossom terraces on both cliff rims (richer on right matching world-epic.webp)
       const side = (i % 5 === 0 || i % 5 === 3) ? -1 : 1;
-      const tier = i % 3;
-      const distOut = 15.8 + tier * 5.2 + ((i * 37) % 100) / 100 * 6.5;
+      const tier = i % 4;
+      const distOut = 14.2 + tier * 4.4 + ((i * 37) % 100) / 100 * 6.2;
       const x = side * distOut;
-      const baseY = -2.6 - tier * 1.15;
+      const baseY = -2.2 - tier * 1.05;
       const z = -(i / PEACH_COUNT) * PEACH_SPAN_Z + 28;
-      const sc = 0.85 + ((i * 19) % 10) * 0.065;
+      const sc = 0.88 + ((i * 19) % 10) * 0.072;
       const rotY = ((i * 73) % 360) * (Math.PI / 180);
-      const leanZ = -side * (0.14 + (i % 3) * 0.08);
+      const leanZ = -side * (0.16 + (i % 3) * 0.08);
 
       peachTrunkItems.push({ x, y: baseY + 1.9 * sc, z, initZ: z, rx: 0.08 * ((i % 2) ? 1 : -1), ry: rotY, rz: leanZ, sx: sc, sy: sc, sz: sc });
-      peachCanopyItems.push({ x: x - side * 0.45 * sc, y: baseY + 2.6 * sc, z, initZ: z, rx: 0, ry: rotY + 0.5, rz: leanZ * 0.35, sx: sc * 1.18, sy: sc * 0.92, sz: sc * 1.18 });
+      peachCanopyItems.push({ x: x - side * 0.55 * sc, y: baseY + 2.65 * sc, z, initZ: z, rx: 0, ry: rotY + 0.5, rz: leanZ * 0.35, sx: sc * 1.24, sy: sc * 0.96, sz: sc * 1.24 });
     }
 
     function syncInstancedPool(pool) {
@@ -2707,15 +3206,15 @@
     sceneryGroup.add(instPeachTrunks, instPeachCanopies);
     instancedPools.push(trunkPool, canopyPool);
 
-    // 2) INSTANCED MIDGROUND FLOATING ISLANDS, CRAGGY CLIFF OUTCROPS, CARVED STELES & PAVILIONS
+    // 2) INSTANCED MIDGROUND FLOATING ISLANDS, CRAGGY CLIFF OUTCROPS, CARVED STELES & PAVILIONS (High Density)
     const MID_SPAN_Z = 580;
-    const MID_ISLAND_COUNT = 26;
+    const MID_ISLAND_COUNT = 48;
     const midRockGeo = new THREE.CylinderGeometry(11.2, 1.5, 24, 10, 1);
     const mrPos = midRockGeo.attributes.position;
     for (let v = 0; v < mrPos.count; v++) {
       const vx = mrPos.getX(v), vz = mrPos.getZ(v);
       const ang = Math.atan2(vz, vx);
-      const j = 0.85 + 0.15 * Math.sin(ang * 3.0) + 0.07 * Math.cos(ang * 5.0);
+      const j = 0.82 + 0.18 * Math.sin(ang * 3.0) + 0.09 * Math.cos(ang * 5.0);
       mrPos.setX(v, vx * j);
       mrPos.setZ(v, vz * j);
     }
@@ -2727,12 +3226,12 @@
     const midRockItems = [];
     const midTopItems = [];
 
-    const MID_STELE_COUNT = 7;
+    const MID_STELE_COUNT = 18;
     const midSteleGeo = new THREE.BoxGeometry(4.4, 22, 2.6);
     const instMidSteles = new THREE.InstancedMesh(midSteleGeo, steleMat, MID_STELE_COUNT);
     const midSteleItems = [];
 
-    const MID_PAV_COUNT = 12;
+    const MID_PAV_COUNT = 20;
     const midPavBodyGeo = new THREE.CylinderGeometry(2.0, 2.2, 2.8, 6);
     const midPavRoofGeo = new THREE.ConeGeometry(4.4, 2.4, 6);
     const instMidPavBodies = new THREE.InstancedMesh(midPavBodyGeo, warmWindowMat, MID_PAV_COUNT);
@@ -2743,21 +3242,24 @@
     for (let i = 0; i < MID_ISLAND_COUNT; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const band = i % 3;
-      const distX = band === 0 ? (38 + (i % 4) * 7) : (band === 1 ? (68 + (i % 5) * 11) : (108 + (i % 4) * 16));
-      const y = band === 0 ? (-3 + (i % 4) * 4.5) : (band === 1 ? (6 + (i % 5) * 6.5) : (18 + (i % 4) * 8.5));
+      const distX = band === 0 ? (34 + (i % 5) * 6.5) : (band === 1 ? (64 + (i % 5) * 11) : (104 + (i % 5) * 15));
+      const y = band === 0 ? (-4 + (i % 4) * 4.8) : (band === 1 ? (5 + (i % 5) * 6.8) : (16 + (i % 4) * 9.0));
       const z = -(i / MID_ISLAND_COUNT) * MID_SPAN_Z + 18;
-      const sc = band === 0 ? (0.72 + (i % 3) * 0.18) : (band === 1 ? (1.05 + (i % 3) * 0.25) : (1.45 + (i % 3) * 0.35));
+      const sc = band === 0 ? (0.68 + (i % 4) * 0.16) : (band === 1 ? (1.02 + (i % 3) * 0.26) : (1.42 + (i % 3) * 0.36));
+      const aspectX = sc * (0.85 + (i % 3) * 0.16);
+      const aspectY = sc * (0.88 + ((i + 1) % 3) * 0.18);
       const ry = ((i * 57) % 360) * (Math.PI / 180);
 
-      midRockItems.push({ x: side * distX, y: y - 12 * sc, z, initZ: z, rx: 0, ry, rz: 0, sx: sc, sy: sc, sz: sc });
-      midTopItems.push({ x: side * distX, y: y + 0.8 * sc, z, initZ: z, rx: 0, ry, rz: 0, sx: sc, sy: sc, sz: sc });
+      midRockItems.push({ x: side * distX, y: y - 12 * aspectY, z, initZ: z, rx: 0, ry, rz: 0, sx: aspectX, sy: aspectY, sz: sc });
+      midTopItems.push({ x: side * distX, y: y + 0.8 * aspectY, z, initZ: z, rx: 0, ry, rz: 0, sx: aspectX, sy: sc, sz: sc });
 
-      if (i % 4 === 0 && midSteleItems.length < MID_STELE_COUNT) {
-        const sSc = 0.72 + (i % 3) * 0.22;
-        midSteleItems.push({ x: side * (distX - side * 2.5), y: y + 10.5 * sSc, z, initZ: z, rx: 0, ry: side * 0.38, rz: 0, sx: sSc, sy: sSc, sz: sSc });
+      if (i % 2 === 0 && midSteleItems.length < MID_STELE_COUNT) {
+        const sSc = 0.65 + (i % 4) * 0.18;
+        const lean = ((i % 3) - 1) * 0.08;
+        midSteleItems.push({ x: side * (distX - side * 2.8), y: y + 10.2 * sSc, z, initZ: z, rx: lean * 0.5, ry: side * 0.38, rz: lean, sx: sSc, sy: sSc, sz: sSc });
       }
       if (i >= MID_ISLAND_COUNT - MID_PAV_COUNT) {
-        const pSc = 0.88 + (i % 3) * 0.22;
+        const pSc = 0.86 + (i % 3) * 0.24;
         midPavBodyItems.push({ x: side * distX, y: y + 2.8 * pSc, z, initZ: z, rx: 0, ry, rz: 0, sx: pSc, sy: pSc, sz: pSc });
         midPavRoofItems.push({ x: side * distX, y: y + 5.1 * pSc, z, initZ: z, rx: 0, ry, rz: 0, sx: pSc, sy: pSc, sz: pSc });
       }
@@ -2774,12 +3276,89 @@
       instancedPools.push(p);
     });
 
-    // 3) FLOWING MIDGROUND CLOUD-FOG PLANES BELOW CAUSEWAY & WEAVING BETWEEN FLOATING ISLANDS
+    // 2b) NEAR-ROADSIDE JAGGED BASALT ROCKS & CLOSE-PASSING COURIER LANTERNS (High-speed foreground parallax)
+    const NEAR_SPAN_Z = 420;
+    const NEAR_ROCK_COUNT = 88;
+    const nearRockGeo = new THREE.DodecahedronGeometry(1.45, 0);
+    const nrPos = nearRockGeo.attributes.position;
+    for (let v = 0; v < nrPos.count; v++) {
+      const vx = nrPos.getX(v), vy = nrPos.getY(v), vz = nrPos.getZ(v);
+      const jitter = 0.80 + 0.32 * Math.abs(Math.sin(vx * 3.1 + vy * 2.3 + vz * 1.7));
+      nrPos.setXYZ(v, vx * jitter, vy * jitter * 0.85, vz * jitter * 1.15);
+    }
+    nearRockGeo.computeVertexNormals();
+    const instNearRocks = new THREE.InstancedMesh(nearRockGeo, cliffMat, NEAR_ROCK_COUNT);
+    const nearRockItems = [];
+    for (let i = 0; i < NEAR_ROCK_COUNT; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const distOut = 13.35 + ((i * 23) % 10) * 0.32;
+      const z = -(i / NEAR_ROCK_COUNT) * NEAR_SPAN_Z + 22;
+      const sx = 0.72 + (i % 4) * 0.28;
+      const sy = 0.65 + ((i + 2) % 4) * 0.38;
+      const sz = 0.85 + ((i + 1) % 3) * 0.36;
+      nearRockItems.push({
+        x: side * distOut,
+        y: 0.25 + sy * 0.42,
+        z,
+        initZ: z,
+        rx: (i % 5) * 0.18,
+        ry: (i * 1.13) % (Math.PI * 2),
+        rz: -side * 0.14,
+        sx, sy, sz
+      });
+    }
+    const nearRockPool = createInstancedRecyclePool(instNearRocks, nearRockItems, NEAR_SPAN_Z);
+    syncInstancedPool(nearRockPool);
+    sceneryGroup.add(instNearRocks);
+    instancedPools.push(nearRockPool);
+
+    // Close-passing tall bronze-stone courier lantern pylons along both causeway shoulders
+    const NEAR_LANTERN_COUNT = 44;
+    const nearPoleGeo = new THREE.CylinderGeometry(0.10, 0.18, 3.8, 6);
+    const nearLampHeadGeo = new THREE.OctahedronGeometry(0.34, 0);
+    const instNearPoles = new THREE.InstancedMesh(nearPoleGeo, curbStoneMat, NEAR_LANTERN_COUNT);
+    const instNearHeads = new THREE.InstancedMesh(nearLampHeadGeo, lanternGlowMat, NEAR_LANTERN_COUNT);
+    const nearPoleItems = [];
+    const nearHeadItems = [];
+    const nearLanternGlows = [];
+    for (let i = 0; i < NEAR_LANTERN_COUNT; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const z = -(i / NEAR_LANTERN_COUNT) * NEAR_SPAN_Z + 20;
+      const x = side * 12.65;
+      nearPoleItems.push({ x, y: 1.9, z, initZ: z, rx: 0, ry: 0, rz: -side * 0.04, sx: 1, sy: 1, sz: 1 });
+      nearHeadItems.push({ x: x - side * 0.08, y: 3.95, z, initZ: z, rx: 0, ry: i * 0.6, rz: 0, sx: 1.1, sy: 1.35, sz: 1.1 });
+      if (i < 24) {
+        const gSpr = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: warmGlowTex,
+            color: 0xffc864,
+            transparent: true,
+            opacity: 0.72,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        gSpr.scale.set(4.6, 4.6, 1);
+        gSpr.position.set(x - side * 0.08, 3.95, z);
+        gSpr.userData = { initZ: z };
+        sceneryGroup.add(gSpr);
+        nearLanternGlows.push(gSpr);
+      }
+    }
+    const nearPolePool = createInstancedRecyclePool(instNearPoles, nearPoleItems, NEAR_SPAN_Z);
+    const nearHeadPool = createInstancedRecyclePool(instNearHeads, nearHeadItems, NEAR_SPAN_Z);
+    [nearPolePool, nearHeadPool].forEach((p) => {
+      syncInstancedPool(p);
+      sceneryGroup.add(p.mesh);
+      instancedPools.push(p);
+    });
+
+    // 3) FLOWING MIDGROUND CLOUD-FOG PLANES BELOW CAUSEWAY & WEAVING BETWEEN FLOATING ISLANDS (Denser)
     const mistRibbonMat = new THREE.MeshBasicMaterial({
       map: mistTex,
       color: 0xa8c2d2,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.44,
       depthWrite: false,
       side: THREE.DoubleSide
     });
@@ -2787,20 +3366,20 @@
       map: mistTex,
       color: 0xc8dce8,
       transparent: true,
-      opacity: 0.36,
+      opacity: 0.38,
       depthWrite: false,
       side: THREE.DoubleSide
     });
-    for (let i = 0; i < 48; i++) {
-      const isLow = i < 24;
-      const w = isLow ? (68 + Math.random() * 72) : (95 + Math.random() * 105);
-      const h = isLow ? (14 + Math.random() * 14) : (20 + Math.random() * 24);
+    for (let i = 0; i < 60; i++) {
+      const isLow = i < 32;
+      const w = isLow ? (60 + Math.random() * 68) : (88 + Math.random() * 98);
+      const h = isLow ? (12 + Math.random() * 13) : (18 + Math.random() * 22);
       const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(w, h), isLow ? mistLowMat : mistRibbonMat);
       const side = i % 2 === 0 ? -1 : 1;
       ribbon.position.set(
-        isLow ? side * (22 + Math.random() * 64) : side * (42 + Math.random() * 145),
-        isLow ? (-7.8 + Math.random() * 6.2) : (-1 + Math.random() * 28),
-        -(i / 48) * 520 + 25
+        isLow ? side * (17 + Math.random() * 66) : side * (40 + Math.random() * 145),
+        isLow ? (-7.6 + Math.random() * 7.2) : (-1 + Math.random() * 30),
+        -(i / 60) * 520 + 25
       );
       if (isLow) ribbon.rotation.x = -0.35;
       sceneryGroup.add(ribbon);
@@ -2857,7 +3436,8 @@
     scene.add(playerGroup);
 
     const mountGroup = new THREE.Group();
-    mountGroup.scale.set(1.48, 1.48, 1.48); // Bigger, commanding muscular mythic beast silhouette
+    const MOUNT_BASE_SCALE = 1.92; // Much larger, commanding mythic beast mount presence
+    mountGroup.scale.set(MOUNT_BASE_SCALE, MOUNT_BASE_SCALE, MOUNT_BASE_SCALE);
     playerGroup.add(mountGroup);
 
     const bodyMat = new THREE.MeshStandardMaterial({
@@ -3132,8 +3712,8 @@
 
     // CLEARER, MORE READABLE RIDER SILHOUETTE (沈驿: dark teal-slate coat with silver-gold trim, wooden courier chest, flowing black hair, warm lantern highlight)
     const riderGroup = new THREE.Group();
-    riderGroup.position.set(0, 2.22, -0.06);
-    riderGroup.scale.set(1.12, 1.12, 1.12);
+    riderGroup.position.set(0, 2.28, -0.04);
+    riderGroup.scale.set(1.26, 1.26, 1.26);
 
     // Dark leather & bronze war saddle
     const saddle = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.24, 1.12), armorMat);
@@ -3228,11 +3808,93 @@
     sashRibbon.position.set(0, -0.54, 0.66);
     scarf.add(hairFlowMain, hairFlowTip, coatTail, sashRibbon);
     riderGroup.add(scarf);
+
+    // LAYERED 2.5D HERO SPRITE PLANES (assets/beasts.webp Qiongqi + assets/shenyi.webp Shen Yi)
+    // Combined with 3D mount & rider for fierce painterly fur/feather/armor detail from behind/chase view
+    const beastSpriteMain = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.25, 3.35),
+      new THREE.MeshBasicMaterial({
+        map: qiongqiSpriteTex,
+        color: 0xe6eff5,
+        transparent: true,
+        opacity: 0.94,
+        alphaTest: 0.04,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      })
+    );
+    beastSpriteMain.position.set(0, 2.35, 1.35); beastSpriteMain.renderOrder=20; beastSpriteMain.material.depthTest=false; beastSpriteMain.scale.set(1.35,1.35,1);
+    mountGroup.add(beastSpriteMain);
+
+    // Secondary 2.5D depth-parallax layer using direct UV offset/repeat + feathered alphaMap
+    const beastSpriteDepth = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.85, 3.75),
+      new THREE.MeshBasicMaterial({
+        map: qiongqiRawLayerTex,
+        alphaMap: featheredAlphaMap,
+        color: 0x6ba2be,
+        transparent: true,
+        opacity: 0.36,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      })
+    );
+    beastSpriteDepth.position.set(0, 2.30, -0.95);
+    mountGroup.add(beastSpriteDepth);
+
+    // Fierce glowing boost wind/ember aura behind mount (flares during Shift boost)
+    const boostAuraSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: warmGlowTex,
+        color: 0xffa84c,
+        transparent: true,
+        opacity: 0.16,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    boostAuraSprite.scale.set(5.4, 3.8, 1);
+    boostAuraSprite.position.set(0, 1.85, 0.85);
+    mountGroup.add(boostAuraSprite);
+
+    // Layered 2.5D Shen Yi hero plane (upper torso, wooden mail chest & glowing lantern from assets/shenyi.webp)
+    const shenyiSpriteMain = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.05, 2.45),
+      new THREE.MeshBasicMaterial({
+        map: shenyiSpriteTex,
+        color: 0xf4f8fc,
+        transparent: true,
+        opacity: 0.96,
+        alphaTest: 0.04,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      })
+    );
+    shenyiSpriteMain.position.set(0, 1.55, 0.95); shenyiSpriteMain.renderOrder=21; shenyiSpriteMain.material.depthTest=false; shenyiSpriteMain.scale.set(1.25,1.25,1);
+    riderGroup.add(shenyiSpriteMain);
+
+    // Subtle warm lantern-lit rim depth plane behind Shen Yi for 2.5D parallax
+    const shenyiSpriteRim = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.22, 2.62),
+      new THREE.MeshBasicMaterial({
+        map: shenyiSpriteTex,
+        color: 0xffb862,
+        transparent: true,
+        opacity: 0.24,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      })
+    );
+    shenyiSpriteRim.position.set(0.06, 1.40, 0.28);
+    riderGroup.add(shenyiSpriteRim);
+
     mountGroup.add(riderGroup);
 
     // Ornate Bronze Courier Lantern (驿灯) + Rich Warm Amber PointLight illuminating Rider & Dark Basalt
     const lampGroup = new THREE.Group();
-    lampGroup.position.set(1.75, 4.15, -0.45);
+    lampGroup.position.set(2.35, 5.15, -0.35);
     const lampFrameTop = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.30, 6), armorMat);
     lampFrameTop.position.y = 0.42;
     const lampFrameRim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.038, 6, 12), goldMat);
@@ -3771,6 +4433,9 @@
       clouds.forEach((c, i) => {
         c.position.z = -(i / clouds.length) * 520 + 25;
       });
+      nearLanternGlows.forEach((g) => {
+        g.position.z = g.userData.initZ;
+      });
       instancedPools.forEach((pool) => {
         pool.items.forEach((it) => { it.z = it.initZ; });
         syncInstancedPool(pool);
@@ -3783,6 +4448,9 @@
       riverGroup.position.z = 0;
       whirlpoolGroup.position.z = -165;
       kunpengGroup.position.set(-55, 56, -245);
+      kunpengFlyoverGroup.visible = false;
+      kunpengShadowMesh.visible = false;
+      sunLight.intensity = 2.4;
       sunLight.position.set(-70, 125, 45);
       sunLight.target.position.set(0, 0, 0);
       distantGateGroup.visible = true;
@@ -3814,6 +4482,7 @@
       state.invulnTimer = 0;
       state.shakeTimer = 0;
       state.ambientDanmakuTimer = 1.6;
+      state.kunpengEvent = { active: false, progress: 0, cooldown: 9.0, count: 0 };
       resetWorldPositions();
       clearEntities();
       populateTrackAhead(0);
@@ -4276,6 +4945,9 @@
         if (c.position.x > 165) c.position.x = -165;
         if (c.position.z > playerZ + 60) c.position.z -= 520;
       });
+      nearLanternGlows.forEach((g) => {
+        if (g.position.z > playerZ + 32) g.position.z -= NEAR_SPAN_Z;
+      });
 
       // Keep sky, far parallax layers, sea of clouds, floating islands, stele, whirlpool, Kunpeng, distant gate & storm wall following player Z
       skyDome.position.z = playerZ;
@@ -4302,10 +4974,72 @@
         distantGateGroup.visible = false;
       }
 
-      // Update player transform & animation
+      // Update player transform & animation (smooth banking tilt + pitch + boost stretch)
       playerGroup.position.set(state.playerX, state.playerY, playerZ);
-      mountGroup.rotation.z = -moveX * 0.24;
-      mountGroup.rotation.x = state.isGliding ? 0.14 : (state.isGrounded ? 0 : -0.18);
+      const targetBankZ = -moveX * 0.28;
+      const targetPitchX = state.isGliding ? 0.16 : (!state.isGrounded ? -0.20 : (state.isBoosting ? 0.08 : 0));
+      mountGroup.rotation.z += (targetBankZ - mountGroup.rotation.z) * Math.min(1, dt * 9.5);
+      mountGroup.rotation.x += (targetPitchX - mountGroup.rotation.x) * Math.min(1, dt * 8.0);
+
+      // Boost forward-stretch & crouch + fierce aura flare
+      const targetScaleX = MOUNT_BASE_SCALE * (state.isBoosting ? 1.05 : 1.0);
+      const targetScaleY = MOUNT_BASE_SCALE * (state.isBoosting ? 0.94 : 1.0);
+      const targetScaleZ = MOUNT_BASE_SCALE * (state.isBoosting ? 1.18 : 1.0);
+      mountGroup.scale.x += (targetScaleX - mountGroup.scale.x) * Math.min(1, dt * 8.5);
+      mountGroup.scale.y += (targetScaleY - mountGroup.scale.y) * Math.min(1, dt * 8.5);
+      mountGroup.scale.z += (targetScaleZ - mountGroup.scale.z) * Math.min(1, dt * 8.5);
+      const targetLungeZ = state.isBoosting ? -0.45 : 0;
+      mountGroup.position.z += (targetLungeZ - mountGroup.position.z) * Math.min(1, dt * 7.0);
+
+      // Timed Giant Kunpeng overhead flyover event
+      const kpEv = state.kunpengEvent;
+      if (!kpEv.active) {
+        kpEv.cooldown -= dt;
+        if (kpEv.cooldown <= 0 && state.distance < TRACK_LENGTH - 280) {
+          kpEv.active = true;
+          kpEv.progress = 0;
+          kpEv.count += 1;
+          kunpengFlyoverGroup.visible = true;
+          kunpengShadowMesh.visible = true;
+          sound.playKunpengFlyover();
+          if (kpEv.count === 1) {
+            burstDanmaku(['卧槽！！巨鲲从头顶压过来了！！', '遮天蔽日！这压迫感绝了！！'], 'gold', 260);
+          } else {
+            spawnDanmaku('巨鲲再临！云海都被掀翻了！', 'storm');
+          }
+        }
+      } else {
+        kpEv.progress += dt / 7.2;
+        const t = kpEv.progress;
+        if (t >= 1) {
+          kpEv.active = false;
+          kpEv.cooldown = 24 + Math.random() * 8;
+          kunpengFlyoverGroup.visible = false;
+          kunpengShadowMesh.visible = false;
+          sunLight.intensity = 2.4;
+        } else {
+          // Sweep diagonally across the sky directly over the causeway
+          const kpX = -115 + t * 235;
+          const kpY = 44 - Math.sin(t * Math.PI) * 18 + Math.sin(nowSec * 2.2) * 1.4;
+          const kpZ = playerZ - 140 + t * 185;
+          kunpengFlyoverGroup.position.set(kpX, kpY, kpZ);
+          kunpengFlyoverGroup.rotation.z = -0.14 + Math.sin(t * Math.PI) * 0.22;
+          const wingPulse = 1.0 + Math.sin(nowSec * 2.4) * 0.05;
+          kpFlySpriteMain.scale.set(wingPulse, 1.0 + Math.cos(nowSec * 2.4) * 0.03, 1);
+          kpWakeClouds.forEach((wc, idx) => {
+            wc.material.opacity = Math.sin(t * Math.PI) * (0.44 - idx * 0.05);
+          });
+
+          // Sweeping dark ground shadow on the basalt road directly beneath Kunpeng
+          const shadowAlpha = Math.sin(t * Math.PI);
+          kunpengShadowMesh.position.set(kpX * 0.42, 0.14, kpZ + 18);
+          kunpengShadowMesh.material.opacity = shadowAlpha * 0.72;
+          sunLight.intensity = 2.4 - shadowAlpha * 0.75;
+          if (t > 0.36 && t < 0.58 && state.shakeTimer < 0.08) {
+            state.shakeTimer = 0.10;
+          }
+        }
+      }
 
       // Wind sound
       sound.setWind((state.speed / 45) + (state.isGliding ? 0.3 : 0));
@@ -4372,12 +5106,13 @@
 
       const shakeX = state.shakeTimer > 0 ? (Math.random() - 0.5) * 0.7 : 0;
       const shakeY = state.shakeTimer > 0 ? (Math.random() - 0.5) * 0.5 : 0;
-      const boostPullback = state.isBoosting ? 1.8 : 0;
+      const boostMicro = state.isBoosting ? Math.sin(nowSec * 42) * 0.07 : 0;
+      const boostPullback = state.isBoosting ? 1.85 : 0;
       camera.position.lerp(
-        new THREE.Vector3(state.playerX * 0.55 + shakeX, 8.6 + state.playerY * 0.48 + shakeY, playerZ + 16.5 + boostPullback),
+        new THREE.Vector3(state.playerX * 0.56 + shakeX + boostMicro, 8.8 + state.playerY * 0.48 + shakeY + Math.abs(boostMicro), playerZ + 17.6 + boostPullback),
         Math.min(1, dt * 7.5)
       );
-      camera.lookAt(state.playerX * 0.28, 5.4 + state.playerY * 0.35, playerZ - 48);
+      camera.lookAt(state.playerX * 0.28, 5.2 + state.playerY * 0.35, playerZ - 48);
     }
 
     function animateWorldAtmosphere(dt, nowSec) {
@@ -4453,6 +5188,21 @@
 
     function animateBeast(nowSec) {
       const stride = state.phase === 'race' ? state.speed * 0.44 : 4.5;
+      // Vertical gallop bob on mount + counter-bob on 2.5D hero planes
+      const gallopBob = state.isGrounded
+        ? Math.abs(Math.sin(nowSec * stride)) * (state.isBoosting ? 0.32 : (state.phase === 'race' ? 0.22 : 0.10))
+        : Math.sin(nowSec * 4.5) * 0.14;
+      mountGroup.position.y = gallopBob;
+      beastSpriteMain.position.y = 2.15 + Math.sin(nowSec * stride * 2) * 0.04;
+      beastSpriteDepth.position.y = 2.30 + Math.cos(nowSec * stride * 1.5) * 0.06;
+      shenyiSpriteMain.position.y = 1.38 + Math.sin(nowSec * stride + 0.6) * 0.035;
+
+      // Boost aura flare
+      const auraTarget = state.isBoosting ? (0.68 + Math.sin(nowSec * 16) * 0.16) : 0.16;
+      boostAuraSprite.material.opacity += (auraTarget - boostAuraSprite.material.opacity) * 0.18;
+      const auraSc = state.isBoosting ? (6.8 + Math.sin(nowSec * 14) * 0.7) : 4.8;
+      boostAuraSprite.scale.set(auraSc, auraSc * 0.72, 1);
+
       // Galloping articulated legs
       legs.forEach((leg, idx) => {
         const phase = idx < 2 ? 0 : Math.PI;
@@ -4478,14 +5228,16 @@
       scarf.rotation.x = Math.sin(nowSec * 6.8) * 0.07;
 
       // Warm ornate courier lamp bobbing & pulse illuminating rider
-      lampGroup.position.y = 4.15 + Math.sin(nowSec * 3.4) * 0.18;
+      lampGroup.position.y = 5.15 + gallopBob * 0.7 + Math.sin(nowSec * 3.4) * 0.18;
       lampGroup.rotation.y = nowSec * 0.9;
-      lampLight.intensity = 9.8 + Math.sin(nowSec * 5.5) * 1.2;
+      lampLight.intensity = (state.isBoosting ? 12.2 : 10.2) + Math.sin(nowSec * 5.5) * 1.2;
+      lampHalo.scale.setScalar(state.isBoosting ? 5.2 : 4.4);
     }
 
     function loop(now) {
       requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const rawDt = (now - lastTime) / 1000;
+      const dt = Math.min(0.05, Math.max(0.001, rawDt));
       lastTime = now;
       const nowSec = now * 0.001;
 
@@ -4510,13 +5262,14 @@
         camera.lookAt(0, 5.2, -46);
       }
 
-      renderer.render(scene, camera);
+      renderWithPostFX(rawDt);
     }
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      resizePostFX();
     });
 
     requestAnimationFrame(loop);
