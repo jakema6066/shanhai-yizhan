@@ -4422,6 +4422,49 @@
 
     mountGroup.add(riderGroup);
 
+    // --- HERO BACK-VIEW SPRITE (replaces blocky 3D avatar in chase view) ---
+    // Detailed Shen Yi from behind riding winged beast: long hair, mail chest,
+    // glowing lantern, sheathed sword. Transparent PNG keyed from green screen.
+    mountGroup.visible = false; // hide blocky low-poly mount+rider entirely
+    const heroBackTex = new THREE.TextureLoader().load('assets/shenyi-back.png');
+    setSRGB(heroBackTex);
+    heroBackTex.anisotropy = 8;
+    const heroSprite = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.15, 8.55),
+      new THREE.MeshBasicMaterial({
+        map: heroBackTex,
+        transparent: true,
+        alphaTest: 0.03,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      })
+    );
+    heroSprite.position.set(0, 4.05, 0.55);
+    heroSprite.renderOrder = 5;
+    playerGroup.add(heroSprite);
+
+    // Soft contact shadow grounding the sprite on the road
+    const heroShadow = new THREE.Mesh(
+      new THREE.CircleGeometry(2.35, 28),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.46, depthWrite: false })
+    );
+    heroShadow.rotation.x = -Math.PI / 2;
+    heroShadow.scale.set(1.25, 0.52, 1);
+    heroShadow.position.set(0, 0.07, 0.75);
+    heroShadow.renderOrder = 1;
+    playerGroup.add(heroShadow);
+
+    // Warm lantern glow halo behind hero (flares on boost)
+    const heroGlow = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: warmGlowTex, color: 0xffa84c, transparent: true, opacity: 0.20,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      })
+    );
+    heroGlow.scale.set(6.4, 7.6, 1);
+    heroGlow.position.set(-0.7, 3.9, 0.1);
+    playerGroup.add(heroGlow);
+
     // Ornate Bronze Courier Lantern (驿灯) + Rich Warm Amber PointLight illuminating Rider & Dark Basalt
     const lampGroup = new THREE.Group();
     lampGroup.position.set(2.35, 5.15, -0.35);
@@ -4451,6 +4494,9 @@
     const lampLight = new THREE.PointLight(0xffa73b, 10.5, 48);
     lampGroup.add(lampFrameTop, lampFrameRim, lampFrameBot, lampCore, lampHalo, lampTassel, lampLight);
     playerGroup.add(lampGroup);
+    // Sprite already carries a detailed lantern; keep only the point light
+    [lampFrameTop, lampFrameRim, lampFrameBot, lampCore, lampHalo, lampTassel].forEach((m) => { m.visible = false; });
+    lampGroup.position.set(-1.55, 3.1, 0.9);
 
     /* ============================================================
        7. QINGYUN SECT GATE (Monumental Dark Basalt & Bronze Gate)
@@ -6545,6 +6591,26 @@
         ? Math.abs(Math.sin(nowSec * stride)) * (state.isBoosting ? 0.32 : (state.phase === 'race' ? 0.22 : 0.10))
         : Math.sin(nowSec * 4.5) * 0.14;
       mountGroup.position.y = gallopBob;
+      // Hero back-sprite animation: gallop bob, sway, wing-flap scale pulse,
+      // banking lean, glide lift, boost stretch; yaw-billboard so the detailed
+      // back always faces the chase/orbit camera.
+      const heroBob = state.isGrounded ? gallopBob * 1.15 : Math.sin(nowSec * 3.2) * 0.22 + 0.35;
+      heroSprite.position.y = 4.05 + heroBob;
+      heroSprite.rotation.z = Math.sin(nowSec * stride * 0.5) * 0.022 + mountGroup.rotation.z * 0.85;
+      heroSprite.rotation.x = state.isGliding ? -0.10 : (state.isBoosting ? 0.07 : Math.sin(nowSec * stride) * 0.018);
+      const flap = state.isGliding
+        ? 1 + Math.sin(nowSec * 3.4) * 0.045
+        : 1 + Math.sin(nowSec * stride * 0.5) * 0.016;
+      heroSprite.scale.set(flap * (state.isBoosting ? 0.97 : 1), state.isBoosting ? 1.035 : 1, 1);
+      heroSprite.rotation.y = Math.atan2(
+        camera.position.x - playerGroup.position.x,
+        camera.position.z - playerGroup.position.z
+      );
+      const shadowShrink = Math.max(0.55, 1 - state.playerY * 0.055);
+      heroShadow.scale.set(1.25 * shadowShrink, 0.52 * shadowShrink, 1);
+      heroShadow.material.opacity = 0.46 * shadowShrink;
+      heroGlow.material.opacity += (((state.isBoosting ? 0.52 : 0.20) + Math.sin(nowSec * 5.5) * 0.05) - heroGlow.material.opacity) * 0.16;
+      heroGlow.position.y = 3.9 + heroBob * 0.8;
       beastSpriteMain.position.y = 2.15 + Math.sin(nowSec * stride * 2) * 0.04;
       beastSpriteDepth.position.y = 2.30 + Math.cos(nowSec * stride * 1.5) * 0.06;
       shenyiSpriteMain.position.y = 1.38 + Math.sin(nowSec * stride + 0.6) * 0.035;
@@ -6580,8 +6646,7 @@
       scarf.rotation.x = Math.sin(nowSec * 6.8) * 0.07;
 
       // Warm ornate courier lamp bobbing & pulse illuminating rider
-      lampGroup.position.y = 5.15 + gallopBob * 0.7 + Math.sin(nowSec * 3.4) * 0.18;
-      lampGroup.rotation.y = nowSec * 0.9;
+      lampGroup.position.y = 3.1 + gallopBob * 0.7 + Math.sin(nowSec * 3.4) * 0.14;
       lampLight.intensity = (state.isBoosting ? 12.2 : 10.2) + Math.sin(nowSec * 5.5) * 1.2;
       lampHalo.scale.setScalar(state.isBoosting ? 5.2 : 4.4);
     }
