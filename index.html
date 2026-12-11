@@ -1760,8 +1760,8 @@
     canvasWrap.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x1c2934);
-    scene.fog = new THREE.FogExp2(0x465e6e, 0.00115);
+    scene.background = new THREE.Color(0x20424f);
+    scene.fog = new THREE.FogExp2(0x55848c, 0.00142);
 
     const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.5, 980);
     camera.position.set(0, 8.6, 16.5);
@@ -2816,17 +2816,19 @@
     });
     setSRGB(qiongqiRawLayerTex);
 
-    // Dark Brooding Storm-Cloud Sky Dome Shader (deep charcoal-slate clouds, subtle silver-blue rift, NO pale curtain)
-    const skyGeo = new THREE.SphereGeometry(860, 44, 30);
+    // Realistic Blue-Green Shanshui Atmospheric Sky Dome Shader (青绿山水天穹：深靛->黛青->玉岚->暖金霞光)
+    const skyGeo = new THREE.SphereGeometry(860, 48, 32);
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       uniforms: {
-        topColor: { value: new THREE.Color(0x05090e) },
-        midColor: { value: new THREE.Color(0x0f1a23) },
-        horizonColor: { value: new THREE.Color(0x23333f) },
-        stormColor: { value: new THREE.Color(0x080f16) },
-        lightningFlash: { value: 0.0 }
+        topColor: { value: new THREE.Color(0x071a2b) },
+        midColor: { value: new THREE.Color(0x184354) },
+        horizonColor: { value: new THREE.Color(0x5a9191) },
+        sunGlowColor: { value: new THREE.Color(0xe6c282) },
+        stormColor: { value: new THREE.Color(0x0d2633) },
+        lightningFlash: { value: 0.0 },
+        uTime: { value: 0.0 }
       },
       vertexShader: `
         varying vec3 vPos;
@@ -2839,8 +2841,10 @@
         uniform vec3 topColor;
         uniform vec3 midColor;
         uniform vec3 horizonColor;
+        uniform vec3 sunGlowColor;
         uniform vec3 stormColor;
         uniform float lightningFlash;
+        uniform float uTime;
         varying vec3 vPos;
 
         float hash(vec2 p) {
@@ -2861,37 +2865,62 @@
           float a = 0.5;
           for (int i = 0; i < 5; i++) {
             v += a * noise(p);
-            p *= 2.08;
+            p = p * 2.04 + vec2(13.1, 7.7);
             a *= 0.5;
           }
           return v;
         }
 
         void main() {
-          float h = clamp(vPos.y, 0.0, 1.0);
-          vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.28, h));
-          col = mix(col, topColor, smoothstep(0.22, 0.82, h));
+          vec3 dir = normalize(vPos);
+          float h = clamp(dir.y, 0.0, 1.0);
 
-          // Dense brooding multi-layered storm cloud banks across upper sky
-          vec2 cloudUV = vPos.xz / (h + 0.18) * 1.15;
-          float n1 = fbm(cloudUV);
-          float n2 = fbm(cloudUV * 2.3 + vec2(3.7, -1.9));
-          float cloudBillow = smoothstep(0.28, 0.76, n1 * 0.72 + n2 * 0.28);
-          float deckMask = smoothstep(0.02, 0.26, h);
-          // Dark thunderhead undersides + subtle cold steel-blue cloud rims
-          col = mix(col, vec3(0.03, 0.055, 0.085), cloudBillow * deckMask * 0.82);
-          float rimEdge = smoothstep(0.42, 0.56, n1) * (1.0 - smoothstep(0.56, 0.72, n1));
-          col += vec3(0.11, 0.16, 0.21) * rimEdge * deckMask * 0.55;
+          // Multi-band Rayleigh-inspired shanshui sky gradient
+          vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.24, h));
+          col = mix(col, topColor, smoothstep(0.18, 0.78, h));
 
-          // Subtle cold silver-teal break in storm clouds ahead-left (never pale wash)
-          vec3 breakDir = normalize(vec3(-0.34, 0.20, -0.92));
-          float breakGlow = pow(max(dot(vPos, breakDir), 0.0), 10.0);
-          col += vec3(0.18, 0.25, 0.30) * breakGlow * (1.0 - cloudBillow * 0.55);
+          // Below-horizon smooth mist fade so no dark seam appears under cloud sea
+          if (dir.y < 0.0) {
+            col = mix(horizonColor, stormColor * 0.9, smoothstep(0.0, -0.22, dir.y));
+          }
 
-          // Distant storm-front brooding darkness + sheet lightning flash behind thunderheads
-          float stormFactor = smoothstep(0.35, 0.94, -vPos.z) * (1.0 - smoothstep(0.0, 0.58, h));
-          col = mix(col, stormColor, stormFactor * 0.42);
-          col += vec3(0.28, 0.44, 0.58) * lightningFlash * stormFactor * (0.25 + n2 * 0.75);
+          // Distant sun-break & warm Mie atmospheric scattering ahead-left
+          vec3 sunDir = normalize(vec3(-0.30, 0.145, -0.94));
+          float sunDot = max(dot(dir, sunDir), 0.0);
+          float mieWide = pow(sunDot, 3.5) * (1.0 - smoothstep(0.12, 0.65, h));
+          float mieCore = pow(sunDot, 22.0);
+          float sunDisc = smoothstep(0.9965, 0.9992, sunDot);
+          col = mix(col, mix(horizonColor, sunGlowColor, 0.65), mieWide * 0.52);
+          col += sunGlowColor * (mieCore * 0.42 + sunDisc * 0.65);
+
+          // Subtle luminous horizon mist band (云岚天际线)
+          float horizonBand = exp(-abs(dir.y - 0.015) * 14.0);
+          col += mix(horizonColor, sunGlowColor, 0.28 + mieWide * 0.45) * horizonBand * 0.26;
+
+          // Painterly domain-warped high cloud strata (青绿水墨卷云)
+          float deckMask = smoothstep(0.025, 0.20, h) * (1.0 - smoothstep(0.68, 0.96, h));
+          vec2 cloudUV = dir.xz / (h + 0.20) * 0.95;
+          vec2 drift = vec2(uTime * 0.008, -uTime * 0.004);
+          float warp = fbm(cloudUV * 0.7 + drift);
+          float n1 = fbm(cloudUV * 1.15 + vec2(warp * 0.55, -warp * 0.35) + drift * 1.3);
+          float n2 = fbm(cloudUV * 2.4 - drift * 0.9 + vec2(3.7, -1.9));
+          float cloudDensity = smoothstep(0.36, 0.76, n1 * 0.68 + n2 * 0.32);
+
+          // Cloud shadow undersides + sunlit warm-jade silver linings
+          vec3 cloudShadow = mix(stormColor, midColor * 0.65, 0.45);
+          vec3 cloudLit = mix(horizonColor * 1.18, sunGlowColor * 1.08, 0.38 + pow(sunDot, 2.0) * 0.52);
+          float rimEdge = smoothstep(0.34, 0.52, n1) * (1.0 - smoothstep(0.54, 0.72, n1));
+          col = mix(col, cloudShadow, cloudDensity * deckMask * 0.62);
+          col = mix(col, cloudLit, rimEdge * deckMask * (0.48 + pow(sunDot, 3.0) * 0.45));
+
+          // Subtle crepuscular god-rays radiating from sun-break through clouds
+          float rayAngle = atan(dir.y - sunDir.y, dir.x - sunDir.x);
+          float rays = pow(0.5 + 0.5 * sin(rayAngle * 9.0 + n2 * 2.4), 3.0);
+          col += sunGlowColor * rays * pow(sunDot, 5.0) * (1.0 - cloudDensity * 0.45) * 0.16;
+
+          // Subtle distant storm-front depth + sheet lightning flash (preserves storm drama)
+          float stormFactor = smoothstep(0.40, 0.95, -dir.z) * (1.0 - smoothstep(0.02, 0.52, h));
+          col += vec3(0.24, 0.42, 0.52) * lightningFlash * stormFactor * (0.20 + n2 * 0.65);
 
           gl_FragColor = vec4(col, 1.0);
         }
@@ -2900,11 +2929,11 @@
     const skyDome = new THREE.Mesh(skyGeo, skyMat);
     scene.add(skyDome);
 
-    // Cinematic Dark Storm Lighting (Controlled cool slate key + deep shadow fill + warm lantern contrast)
-    const hemiLight = new THREE.HemisphereLight(0x8fb4c8, 0x1a2a33, 1.5);
+    // Shanshui Atmospheric Lighting (Luminous jade-sky hemi + warm sunlit key + deep teal bounce)
+    const hemiLight = new THREE.HemisphereLight(0x9ad0d4, 0x1c343d, 1.55);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xc4dcea, 2.4);
+    const sunLight = new THREE.DirectionalLight(0xffe6be, 2.35);
     sunLight.position.set(-70, 125, 45);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 1024;
@@ -2919,34 +2948,30 @@
     scene.add(sunLight);
     scene.add(sunLight.target);
 
-    const warmBackLight = new THREE.DirectionalLight(0x5e8298, 0.72);
+    const warmBackLight = new THREE.DirectionalLight(0x689ca6, 0.78);
     warmBackLight.position.set(55, 48, -140);
     scene.add(warmBackLight);
 
-    const rimLight = new THREE.DirectionalLight(0x3a647c, 0.85);
+    const rimLight = new THREE.DirectionalLight(0x3d7a8c, 0.88);
     rimLight.position.set(-60, 42, -110);
     scene.add(rimLight);
 
-    // Subtle Cold Storm-Cloud Break Glow (distant, never bright pastel)
+    // Subtle Atmospheric Sun-Break Halo (harmonized with sky shader sunDir)
     const sunGroup = new THREE.Group();
     const sunDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(14, 28),
-      new THREE.MeshBasicMaterial({ color: 0xa6c4d4, transparent: true, opacity: 0.24, fog: false })
+      new THREE.CircleGeometry(12, 28),
+      new THREE.MeshBasicMaterial({ color: 0xf5dcb0, transparent: true, opacity: 0.22, fog: false, depthWrite: false })
     );
     const sunHalo = new THREE.Mesh(
-      new THREE.CircleGeometry(46, 32),
-      new THREE.MeshBasicMaterial({ color: 0x4b6c80, transparent: true, opacity: 0.12, fog: false })
+      new THREE.CircleGeometry(52, 32),
+      new THREE.MeshBasicMaterial({ color: 0xd9b87e, transparent: true, opacity: 0.11, fog: false, depthWrite: false })
     );
     sunHalo.position.z = -1;
     sunGroup.add(sunDisc, sunHalo);
-    sunGroup.position.set(-165, 118, -510);
+    sunGroup.position.set(-158, 86, -510);
     scene.add(sunGroup);
 
-    // REALISTIC 3-LAYER CURVED-ARC FAR PARALLAX BACKDROP (from world-epic.webp crops) + LIGHTNING
-    // Layer 1: Storm Pillars + Thunderheads (slowest parallax)
-    // Layer 2: Far Floating Islands & Peach Cliffs Horizon (medium parallax)
-    // Layer 3: Rolling Cloud Sea Horizon Band (faster parallax)
-    // Plus Qingqiu -> Qingyun Sect segment tint & secondary sect-horizon crossfade
+    // EPIC SHANSHUI FAR PARALLAX BACKDROP: 4-LAYER PROCEDURAL 青绿山水 MOUNTAIN RANGES + HORIZON MIST + SUBTLE TEXTURE ACCENTS
     const farParallaxGroup = new THREE.Group();
     scene.add(farParallaxGroup);
 
@@ -2963,31 +2988,29 @@
     const farIslandsTex = loadParallaxLayerTex('assets/layer-far-islands.webp');
     const farCloudTex = loadParallaxLayerTex('assets/layer-cloud-sea.webp');
 
-    // Note: CylinderGeometry theta=0 is +Z, theta=PI is -Z (straight ahead).
-    // Span from 0.44*PI to 1.56*PI covers full wide forward panorama (~200 deg) facing -Z.
+    // Existing image parallax layers kept at subtle atmospheric opacity so they add fine painterly detail without crushing the shanshui sky
     const farStormMat = new THREE.MeshBasicMaterial({
       map: farStormTex,
-      color: new THREE.Color(0xcbdbe6),
+      color: new THREE.Color(0x6ea0a8),
       transparent: true,
-      opacity: 0.96,
+      opacity: 0.16,
       side: THREE.BackSide,
       fog: false,
       depthWrite: false
     });
     const farStormMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(560, 560, 310, 48, 1, true, Math.PI * 0.42, Math.PI * 1.16),
+      new THREE.CylinderGeometry(585, 585, 310, 48, 1, true, Math.PI * 0.42, Math.PI * 1.16),
       farStormMat
     );
     farStormMesh.position.set(0, 96, 0);
-    farStormMesh.renderOrder = -30;
+    farStormMesh.renderOrder = -32;
 
-    // Sect-segment (宗门段) dramatic deep indigo-gold storm overlay that crossfades in past midpoint
     const sectStormTex = farStormTex.clone();
     sectStormTex.needsUpdate = true;
     sectStormTex.offset.x = 0.27;
     const sectStormMat = new THREE.MeshBasicMaterial({
       map: sectStormTex,
-      color: new THREE.Color(0x98b6d6),
+      color: new THREE.Color(0x7aa8b8),
       transparent: true,
       opacity: 0.0,
       side: THREE.BackSide,
@@ -2995,45 +3018,283 @@
       depthWrite: false
     });
     const sectStormMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(548, 548, 315, 48, 1, true, Math.PI * 0.42, Math.PI * 1.16),
+      new THREE.CylinderGeometry(572, 572, 315, 48, 1, true, Math.PI * 0.42, Math.PI * 1.16),
       sectStormMat
     );
     sectStormMesh.position.set(0, 100, 0);
-    sectStormMesh.renderOrder = -29;
+    sectStormMesh.renderOrder = -31;
 
     const farIslandsMat = new THREE.MeshBasicMaterial({
       map: farIslandsTex,
-      color: new THREE.Color(0xc2d4df),
+      color: new THREE.Color(0x7aaeb4),
       transparent: true,
-      opacity: 0.96,
+      opacity: 0.20,
       side: THREE.BackSide,
       fog: false,
       depthWrite: false
     });
     const farIslandsMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(455, 455, 190, 48, 1, true, Math.PI * 0.40, Math.PI * 1.20),
+      new THREE.CylinderGeometry(495, 495, 190, 48, 1, true, Math.PI * 0.40, Math.PI * 1.20),
       farIslandsMat
     );
-    farIslandsMesh.position.set(0, 22, 0);
-    farIslandsMesh.renderOrder = -25;
+    farIslandsMesh.position.set(0, 26, 0);
+    farIslandsMesh.renderOrder = -27;
 
     const farCloudMat = new THREE.MeshBasicMaterial({
       map: farCloudTex,
-      color: new THREE.Color(0xb6ccd9),
+      color: new THREE.Color(0xaad0d4),
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.42,
       side: THREE.BackSide,
       fog: false,
       depthWrite: false
     });
     const farCloudMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(365, 365, 135, 48, 1, true, Math.PI * 0.38, Math.PI * 1.24),
+      new THREE.CylinderGeometry(330, 330, 125, 48, 1, true, Math.PI * 0.36, Math.PI * 1.28),
       farCloudMat
     );
     farCloudMesh.position.set(0, -16, 0);
-    farCloudMesh.renderOrder = -20;
+    farCloudMesh.renderOrder = -18;
 
-    farParallaxGroup.add(farStormMesh, sectStormMesh, farIslandsMesh, farCloudMesh);
+    // 4-LAYER PROCEDURAL 青绿山水 DISTANT MOUNTAIN SILHOUETTES WITH ATMOSPHERIC PERSPECTIVE & VALLEY MIST
+    const shanshuiMountainVert = `
+      varying vec2 vUv;
+      varying vec3 vWorldDir;
+      void main() {
+        vUv = uv;
+        vWorldDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `;
+    const shanshuiMountainFrag = `
+      uniform vec3 uBaseColor;
+      uniform vec3 uSlopeColor;
+      uniform vec3 uRimColor;
+      uniform vec3 uMistColor;
+      uniform float uHaze;
+      uniform float uSeed;
+      uniform float uFreq;
+      uniform float uHeightScale;
+      uniform float uValleyOpen;
+      uniform float uScroll;
+      uniform float uTime;
+      varying vec2 vUv;
+      varying vec3 vWorldDir;
+
+      float hash1(float n) { return fract(sin(n) * 43758.5453123); }
+      float noise1(float x) {
+        float i = floor(x);
+        float f = fract(x);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(hash1(i), hash1(i + 1.0), f);
+      }
+      // Ridged 1D FBM for sharp karst / shanshui mountain spires
+      float ridgeProfile(float x, float seed) {
+        float v = 0.0;
+        float amp = 0.54;
+        float freq = 1.0;
+        float weight = 1.0;
+        for (int i = 0; i < 5; i++) {
+          float n = noise1(x * freq + seed * 17.3 + float(i) * 31.7);
+          float r = 1.0 - abs(n * 2.0 - 1.0);
+          r = pow(r, 1.55) * weight;
+          v += r * amp;
+          weight = clamp(r * 1.45, 0.25, 1.0);
+          freq *= 2.12;
+          amp *= 0.48;
+        }
+        return v;
+      }
+
+      float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise2(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
+          mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+      float fbm2(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise2(p);
+          p = p * 2.05 + vec2(7.3, 11.1);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        // Horizontal coordinate along panoramic arc
+        float xCoord = vUv.x * uFreq + uScroll;
+        float centerDist = abs(vUv.x - 0.5) * 2.0; // 0 at center ahead, 1 at far left/right edges
+
+        // Frame central road/gate with dramatic V-valley opening while raising grand flanking peaks
+        float valleyMask = mix(1.0 - uValleyOpen, 1.0, smoothstep(0.04, 0.68, centerDist));
+        float edgeTaper = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
+
+        float hCenter = ridgeProfile(xCoord, uSeed) * uHeightScale * valleyMask;
+        float hRight  = ridgeProfile(xCoord + 0.045, uSeed) * uHeightScale * valleyMask;
+        float ridgeY = 0.14 + hCenter;
+
+        // Crisp silhouette edge with subtle atmospheric anti-aliasing
+        float silAlpha = 1.0 - smoothstep(ridgeY - 0.012, ridgeY + 0.008, vUv.y);
+        if (silAlpha < 0.004) discard;
+
+        // Height ratio within the mountain body (0 at foot, 1 at peak crest)
+        float relH = clamp((vUv.y - 0.08) / max(0.08, ridgeY - 0.08), 0.0, 1.0);
+
+        // Directional slope lighting (sun ahead-left -> left-facing slopes catch mineral jade & warm gold)
+        float slope = clamp((hRight - hCenter) * 14.0, -1.0, 1.0);
+        float sunFace = smoothstep(-0.35, 0.75, slope);
+
+        // Painted mineral shanshui cliff texture (vertical rock striations + mineral pigment mottling)
+        float strata = fbm2(vec2(xCoord * 3.8, vUv.y * 14.0));
+        float mineral = fbm2(vec2(xCoord * 1.9 + uSeed * 4.0, vUv.y * 6.5));
+
+        // 青绿山水 coloring: deep ink-indigo base -> mineral azurite/malachite sunlit slopes -> warm ochre-gold sunlit ridge rim
+        vec3 col = mix(uBaseColor, uSlopeColor, clamp(relH * 0.72 + sunFace * 0.42 + (mineral - 0.5) * 0.25, 0.0, 1.0));
+        col *= (0.86 + strata * 0.26);
+
+        // Luminous ridge rim light along sunlit crests
+        float crestRim = smoothstep(ridgeY - 0.065, ridgeY - 0.004, vUv.y) * (0.45 + 0.55 * sunFace);
+        col = mix(col, uRimColor, crestRim * 0.62);
+
+        // Mid-mountain drifting waist mist (山腰云带) & deep valley mist at mountain foot (山脚云岚)
+        float waistNoise = fbm2(vec2(xCoord * 1.45 - uTime * 0.035, vUv.y * 5.2 + uSeed));
+        float waistMist = exp(-pow((vUv.y - 0.34) * 5.8, 2.0)) * smoothstep(0.32, 0.76, waistNoise) * 0.52;
+        float footMist = 1.0 - smoothstep(0.04, 0.36 + waistNoise * 0.14, vUv.y);
+        float mistTotal = clamp(uHaze + footMist * 0.78 + waistMist, 0.0, 0.96);
+
+        // Atmospheric perspective + Mie sun-break scatter across peaks
+        vec3 sunDir = normalize(vec3(-0.30, 0.145, -0.94));
+        float sunGlow = pow(max(dot(normalize(vWorldDir), sunDir), 0.0), 4.0);
+        vec3 atmColor = mix(uMistColor, uRimColor, sunGlow * 0.38);
+        col = mix(col, atmColor, mistTotal);
+
+        // Soft bottom fade into cloud sea so zero hard geometric seam is ever visible
+        float bottomFade = smoothstep(0.0, 0.14, vUv.y);
+        float finalAlpha = silAlpha * bottomFade * edgeTaper;
+
+        gl_FragColor = vec4(col, finalAlpha);
+      }
+    `;
+
+    const shanshuiLayerConfigs = [
+      // Layer 0: 极远苍茫主峰 (Far misty alpine peaks, highest haze)
+      {
+        radius: 540, height: 280, y: 66, renderOrder: -28, scrollRate: 0.000045, latRate: 0.0006,
+        seed: 1.7, freq: 5.2, heightScale: 0.78, valleyOpen: 0.22, haze: 0.56,
+        base: 0x265461, slope: 0x4b858a, rim: 0xd9c9a3, mist: 0x6ba2a0
+      },
+      // Layer 1: 远景青绿千峰 (Classic Wang Ximeng blue-green karst peaks)
+      {
+        radius: 458, height: 222, y: 36, renderOrder: -26, scrollRate: 0.000085, latRate: 0.0010,
+        seed: 4.3, freq: 6.4, heightScale: 0.74, valleyOpen: 0.36, haze: 0.38,
+        base: 0x18424f, slope: 0x357574, rim: 0xcfb27c, mist: 0x5c9496
+      },
+      // Layer 2: 中远黛青叠嶂 (Mid-far layered dark-jade ridges)
+      {
+        radius: 382, height: 172, y: 12, renderOrder: -24, scrollRate: 0.00014, latRate: 0.0015,
+        seed: 8.9, freq: 7.2, heightScale: 0.68, valleyOpen: 0.52, haze: 0.24,
+        base: 0x102e3a, slope: 0x255a60, rim: 0x99b8a8, mist: 0x4f848a
+      },
+      // Layer 3: 近远墨青双崖 (Flanking ink-teal cliffs opening central vista)
+      {
+        radius: 312, height: 142, y: -6, renderOrder: -22, scrollRate: 0.00021, latRate: 0.0021,
+        seed: 13.4, freq: 6.0, heightScale: 0.64, valleyOpen: 0.74, haze: 0.14,
+        base: 0x0a1f29, slope: 0x1a424c, rim: 0x6ea09e, mist: 0x45767e
+      }
+    ];
+
+    const shanshuiLayers = shanshuiLayerConfigs.map((cfg) => {
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.BackSide,
+        fog: false,
+        uniforms: {
+          uBaseColor: { value: new THREE.Color(cfg.base) },
+          uSlopeColor: { value: new THREE.Color(cfg.slope) },
+          uRimColor: { value: new THREE.Color(cfg.rim) },
+          uMistColor: { value: new THREE.Color(cfg.mist) },
+          uHaze: { value: cfg.haze },
+          uSeed: { value: cfg.seed },
+          uFreq: { value: cfg.freq },
+          uHeightScale: { value: cfg.heightScale },
+          uValleyOpen: { value: cfg.valleyOpen },
+          uScroll: { value: 0.0 },
+          uTime: { value: 0.0 }
+        },
+        vertexShader: shanshuiMountainVert,
+        fragmentShader: shanshuiMountainFrag
+      });
+      const mesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(cfg.radius, cfg.radius, cfg.height, 64, 1, true, Math.PI * 0.34, Math.PI * 1.32),
+        mat
+      );
+      mesh.position.set(0, cfg.y, 0);
+      mesh.renderOrder = cfg.renderOrder;
+      farParallaxGroup.add(mesh);
+      return { mesh, mat, cfg };
+    });
+
+    // Luminous Horizon Mist Veil bridging cloud sea and distant shanshui peaks (云海天际光岚)
+    const horizonMistMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.BackSide,
+      fog: false,
+      uniforms: {
+        uMistColor: { value: new THREE.Color(0x78aea9) },
+        uSunColor: { value: new THREE.Color(0xe6c890) },
+        uTime: { value: 0.0 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vDir;
+        void main() {
+          vUv = uv;
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uMistColor;
+        uniform vec3 uSunColor;
+        uniform float uTime;
+        varying vec2 vUv;
+        varying vec3 vDir;
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        void main() {
+          float vertBand = exp(-pow((vUv.y - 0.46) * 3.8, 2.0));
+          float n = noise(vec2(vUv.x * 10.0 + uTime * 0.04, vUv.y * 3.0)) * 0.65
+                  + noise(vec2(vUv.x * 22.0 - uTime * 0.06, vUv.y * 6.0)) * 0.35;
+          vec3 sunDir = normalize(vec3(-0.30, 0.145, -0.94));
+          float sunGlow = pow(max(dot(normalize(vDir), sunDir), 0.0), 4.0);
+          vec3 col = mix(uMistColor, uSunColor, sunGlow * 0.55);
+          float alpha = vertBand * (0.34 + n * 0.32) * smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+    const horizonMistMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(355, 355, 92, 56, 1, true, Math.PI * 0.34, Math.PI * 1.32),
+      horizonMistMat
+    );
+    horizonMistMesh.position.set(0, -4, 0);
+    horizonMistMesh.renderOrder = -19;
+
+    farParallaxGroup.add(farStormMesh, sectStormMesh, farIslandsMesh, horizonMistMesh, farCloudMesh);
 
     const stormWallGroup = new THREE.Group();
     const stormPillars = [];
@@ -3630,38 +3891,149 @@
       roadSegments.push(seg);
     }
 
-    // BILLOWING SEA OF CLOUDS BANKS BOTH SIDES BELOW CAUSEWAY
-    const riverMat = new THREE.MeshStandardMaterial({
-      map: riverTex,
-      color: 0x5c7788,
-      emissive: 0x0c1822,
-      roughness: 0.94,
-      metalness: 0.04,
+    // VOLUMETRIC-LOOK BILLOWING SEA OF CLOUDS BELOW CAUSEWAY (Shader-driven 3D shaded cloud billows + atmospheric horizon fade)
+    const cloudSeaVert = `
+      varying vec2 vUv;
+      varying vec3 vLocalPos;
+      void main() {
+        vUv = uv;
+        vLocalPos = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `;
+    const cloudSeaFrag = `
+      uniform vec3 uDeepColor;
+      uniform vec3 uMidColor;
+      uniform vec3 uCrestColor;
+      uniform vec3 uSunTint;
+      uniform vec3 uHorizonColor;
+      uniform float uTime;
+      uniform float uScrollZ;
+      uniform float uOpacity;
+      uniform float uScale;
+      uniform float uIsUpper;
+      varying vec2 vUv;
+      varying vec3 vLocalPos;
+
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 5; i++) {
+          v += a * noise(p);
+          p = p * 2.03 + vec2(11.7, 5.3);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec2 p = vUv * uScale + vec2(uTime * (0.04 + uIsUpper * 0.045), -uScrollZ * (1.0 + uIsUpper * 0.35));
+        float warp = fbm(p * 0.55 + vec2(uTime * 0.025, -uTime * 0.018));
+        vec2 wp = p + vec2(warp * 0.85, -warp * 0.65);
+
+        float h = fbm(wp);
+        float hx = fbm(wp + vec2(0.08, 0.0));
+        float hy = fbm(wp + vec2(0.0, 0.08));
+
+        // Billowing cloud puff height & directional sunlit relief
+        float billow = smoothstep(0.24, 0.80, h);
+        float slopeSun = clamp((h - hx) * 4.5 + (h - hy) * 3.5, -0.5, 0.85);
+
+        vec3 col = mix(uDeepColor, uMidColor, smoothstep(0.18, 0.62, billow));
+        col = mix(col, uCrestColor, smoothstep(0.48, 0.92, billow + slopeSun * 0.35));
+        // Subtle warm golden-jade sunlit sheen toward ahead-left sun-break
+        float sunWash = smoothstep(0.75, 0.15, vUv.x) * smoothstep(0.20, 0.88, vUv.y);
+        col = mix(col, uSunTint, sunWash * billow * 0.24);
+
+        // Seamless radial/distance atmospheric dissolution into horizon mist (eliminates flat plane edge!)
+        float forwardFade = smoothstep(0.12, 0.92, vUv.y);
+        float sideFade = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+        float farEdgeFade = smoothstep(1.0, 0.78, vUv.y);
+        col = mix(col, uHorizonColor, pow(forwardFade, 1.55) * 0.78);
+
+        float alpha = uOpacity * sideFade * farEdgeFade;
+        if (uIsUpper > 0.5) {
+          alpha *= smoothstep(0.36, 0.78, billow);
+        } else {
+          alpha *= (0.78 + billow * 0.22);
+        }
+        gl_FragColor = vec4(col, alpha);
+      }
+    `;
+
+    const riverMat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.95
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uDeepColor: { value: new THREE.Color(0x163846) },
+        uMidColor: { value: new THREE.Color(0x4b7f8a) },
+        uCrestColor: { value: new THREE.Color(0xbfd8d8) },
+        uSunTint: { value: new THREE.Color(0xe5cfa0) },
+        uHorizonColor: { value: new THREE.Color(0x639899) },
+        uTime: { value: 0.0 },
+        uScrollZ: { value: 0.0 },
+        uOpacity: { value: 0.96 },
+        uScale: { value: 6.5 },
+        uIsUpper: { value: 0.0 }
+      },
+      vertexShader: cloudSeaVert,
+      fragmentShader: cloudSeaFrag
     });
+    // Compatibility properties for legacy color/emissive setters
+    riverMat.color = riverMat.uniforms.uMidColor.value;
+    riverMat.emissive = riverMat.uniforms.uDeepColor.value;
+
     const riverGroup = new THREE.Group();
-    const cloudSeaMain = new THREE.Mesh(new THREE.PlaneGeometry(880, 920), riverMat);
+    const cloudSeaMain = new THREE.Mesh(new THREE.PlaneGeometry(960, 940), riverMat);
     cloudSeaMain.rotation.x = -Math.PI / 2;
-    cloudSeaMain.position.set(0, -11.5, -340);
-    const cloudSeaUpperMat = new THREE.MeshBasicMaterial({
-      map: riverTex,
-      color: 0x8ea9ba,
+    cloudSeaMain.position.set(0, -11.8, -360);
+    cloudSeaMain.renderOrder = -15;
+
+    const cloudSeaUpperMat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.36,
-      depthWrite: false
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uDeepColor: { value: new THREE.Color(0x2d5c69) },
+        uMidColor: { value: new THREE.Color(0x7fb2b8) },
+        uCrestColor: { value: new THREE.Color(0xdcece9) },
+        uSunTint: { value: new THREE.Color(0xf0d9ab) },
+        uHorizonColor: { value: new THREE.Color(0x6ea3a2) },
+        uTime: { value: 0.0 },
+        uScrollZ: { value: 0.0 },
+        uOpacity: { value: 0.56 },
+        uScale: { value: 9.2 },
+        uIsUpper: { value: 1.0 }
+      },
+      vertexShader: cloudSeaVert,
+      fragmentShader: cloudSeaFrag
     });
-    const cloudSeaUpper = new THREE.Mesh(new THREE.PlaneGeometry(800, 860), cloudSeaUpperMat);
+    cloudSeaUpperMat.color = cloudSeaUpperMat.uniforms.uMidColor.value;
+
+    const cloudSeaUpper = new THREE.Mesh(new THREE.PlaneGeometry(880, 880), cloudSeaUpperMat);
     cloudSeaUpper.rotation.x = -Math.PI / 2;
-    cloudSeaUpper.position.set(0, -8.8, -320);
+    cloudSeaUpper.position.set(0, -8.4, -340);
+    cloudSeaUpper.renderOrder = -14;
     riverGroup.add(cloudSeaMain, cloudSeaUpper);
 
-    // Soft layered volumetric cloud-bank mist cards flanking both sides below causeway (replaces faceted icosahedrons)
+    // Soft layered volumetric cloud-bank mist cards flanking both sides below causeway
     const cloudBankSpriteMat = new THREE.MeshBasicMaterial({
       map: mistTex,
-      color: 0xa6c0d0,
+      color: 0xb0d4d6,
       transparent: true,
-      opacity: 0.52,
+      opacity: 0.46,
       depthWrite: false,
       side: THREE.DoubleSide
     });
@@ -4770,35 +5142,70 @@
       instPeachTrunks.visible = isCh1;
       floatingIslandsGroup.visible = !isCh2;
 
+      function applyShanshuiPalette(pal) {
+        shanshuiLayers.forEach((layer, idx) => {
+          const p = pal.layers[idx];
+          layer.mat.uniforms.uBaseColor.value.setHex(p.base);
+          layer.mat.uniforms.uSlopeColor.value.setHex(p.slope);
+          layer.mat.uniforms.uRimColor.value.setHex(p.rim);
+          layer.mat.uniforms.uMistColor.value.setHex(p.mist);
+        });
+        horizonMistMat.uniforms.uMistColor.value.setHex(pal.horizonMist);
+        horizonMistMat.uniforms.uSunColor.value.setHex(pal.sunGlow);
+        skyMat.uniforms.sunGlowColor.value.setHex(pal.sunGlow);
+        riverMat.uniforms.uDeepColor.value.setHex(pal.cloudDeep);
+        riverMat.uniforms.uMidColor.value.setHex(pal.cloudMid);
+        riverMat.uniforms.uCrestColor.value.setHex(pal.cloudCrest);
+        riverMat.uniforms.uSunTint.value.setHex(pal.sunGlow);
+        riverMat.uniforms.uHorizonColor.value.setHex(pal.horizonMist);
+        cloudSeaUpperMat.uniforms.uDeepColor.value.setHex(pal.cloudMid);
+        cloudSeaUpperMat.uniforms.uMidColor.value.setHex(pal.cloudUpperMid);
+        cloudSeaUpperMat.uniforms.uCrestColor.value.setHex(pal.cloudUpperCrest);
+        cloudSeaUpperMat.uniforms.uSunTint.value.setHex(pal.sunGlow);
+        cloudSeaUpperMat.uniforms.uHorizonColor.value.setHex(pal.horizonMist);
+      }
+
       if (isCh1) {
-        // Exact original Chapter 1 Qingqiu Peach-Storm palette
-        scene.background.setHex(0x1c2934);
-        scene.fog.color.setHex(0x465e6e);
-        scene.fog.density = 0.00115;
-        skyMat.uniforms.topColor.value.setHex(0x05090e);
-        skyMat.uniforms.midColor.value.setHex(0x0f1a23);
-        skyMat.uniforms.horizonColor.value.setHex(0x23333f);
-        skyMat.uniforms.stormColor.value.setHex(0x080f16);
-        hemiLight.color.setHex(0x8fb4c8);
-        hemiLight.groundColor.setHex(0x1a2a33);
-        hemiLight.intensity = 1.5;
-        sunLight.color.setHex(0xc4dcea);
-        sunLight.intensity = 2.4;
-        warmBackLight.color.setHex(0x5e8298);
-        rimLight.color.setHex(0x3a647c);
+        // Chapter 1: 写实青绿山水 (Blue-Green Shanshui Concept Art — 靛青天穹 + 暖金霞光 + 四层青绿群峰 + 翻涌云海)
+        scene.background.setHex(0x20424f);
+        scene.fog.color.setHex(0x55848c);
+        scene.fog.density = 0.00142;
+        skyMat.uniforms.topColor.value.setHex(0x071a2b);
+        skyMat.uniforms.midColor.value.setHex(0x184354);
+        skyMat.uniforms.horizonColor.value.setHex(0x5a9191);
+        skyMat.uniforms.stormColor.value.setHex(0x0d2633);
+        applyShanshuiPalette({
+          sunGlow: 0xe6c282,
+          horizonMist: 0x6ea3a2,
+          cloudDeep: 0x163846,
+          cloudMid: 0x4b7f8a,
+          cloudCrest: 0xbfd8d8,
+          cloudUpperMid: 0x7fb2b8,
+          cloudUpperCrest: 0xdcece9,
+          layers: [
+            { base: 0x265461, slope: 0x4b858a, rim: 0xd9c9a3, mist: 0x6ba2a0 },
+            { base: 0x18424f, slope: 0x357574, rim: 0xcfb27c, mist: 0x5c9496 },
+            { base: 0x102e3a, slope: 0x255a60, rim: 0x99b8a8, mist: 0x4f848a },
+            { base: 0x0a1f29, slope: 0x1a424c, rim: 0x6ea09e, mist: 0x45767e }
+          ]
+        });
+        hemiLight.color.setHex(0x9ad0d4);
+        hemiLight.groundColor.setHex(0x1c343d);
+        hemiLight.intensity = 1.55;
+        sunLight.color.setHex(0xffe6be);
+        sunLight.intensity = 2.35;
+        warmBackLight.color.setHex(0x689ca6);
+        rimLight.color.setHex(0x3d7a8c);
         roadMat.color.setHex(0xd8e2e8);
         curbStoneMat.color.setHex(0x6c808e);
         cliffMat.color.setHex(0x566a78);
         edgeGoldMat.color.setHex(0xd4923a);
         edgeGoldMat.emissive.setHex(0x703b08);
-        riverMat.color.setHex(0x5c7788);
-        riverMat.emissive.setHex(0x0c1822);
-        cloudSeaUpperMat.color.setHex(0x8ea9ba);
-        mistRibbonMat.color.setHex(0xa8c2d2);
-        mistLowMat.color.setHex(0xc8dce8);
-        farStormMat.color.setHex(0xcbdbe6);
-        farIslandsMat.color.setHex(0xc2d4df);
-        farCloudMat.color.setHex(0xb6ccd9);
+        mistRibbonMat.color.setHex(0x9ec9cc);
+        mistLowMat.color.setHex(0xc4e2e0);
+        farStormMat.color.setHex(0x6ea0a8);
+        farIslandsMat.color.setHex(0x7aaeb4);
+        farCloudMat.color.setHex(0xaad0d4);
         petalPoints.material.color.setHex(0xffffff);
         petalPoints.material.size = 0.42;
         petalPoints.material.opacity = 0.52;
@@ -4806,14 +5213,29 @@
         whirlpoolGroup.position.set(82, -7.8, -165);
         whirlpoolGroup.scale.setScalar(1.0);
       } else if (isCh2) {
-        // Chapter 2: Kunlun Snow Mountain Ice-Blue Storm
+        // Chapter 2: Kunlun Snow Mountain Ice-Blue Shanshui Storm
         scene.background.setHex(0x142c47);
         scene.fog.color.setHex(0x628fb2);
-        scene.fog.density = 0.00128;
+        scene.fog.density = 0.00136;
         skyMat.uniforms.topColor.value.setHex(0x06162b);
         skyMat.uniforms.midColor.value.setHex(0x163c63);
-        skyMat.uniforms.horizonColor.value.setHex(0x5d95bc);
+        skyMat.uniforms.horizonColor.value.setHex(0x6ca4c9);
         skyMat.uniforms.stormColor.value.setHex(0x0e2a47);
+        applyShanshuiPalette({
+          sunGlow: 0xdff4ff,
+          horizonMist: 0x7ab4d6,
+          cloudDeep: 0x1b3f60,
+          cloudMid: 0x5c92b8,
+          cloudCrest: 0xdaf0ff,
+          cloudUpperMid: 0x9acbe8,
+          cloudUpperCrest: 0xeef9ff,
+          layers: [
+            { base: 0x2d587d, slope: 0x6ca2c9, rim: 0xeaf7ff, mist: 0x80b8db },
+            { base: 0x1d4366, slope: 0x4b85b0, rim: 0xd6efff, mist: 0x6ea7cc },
+            { base: 0x12304d, slope: 0x32658c, rim: 0xb0d9f5, mist: 0x5b95bd },
+            { base: 0x0b2138, slope: 0x224a6b, rim: 0x8bc2e6, mist: 0x4d84ab }
+          ]
+        });
         hemiLight.color.setHex(0xcceeff);
         hemiLight.groundColor.setHex(0x284b6e);
         hemiLight.intensity = 1.85;
@@ -4826,9 +5248,6 @@
         cliffMat.color.setHex(0x4c7394);
         edgeGoldMat.color.setHex(0x62d6ff);
         edgeGoldMat.emissive.setHex(0x13689c);
-        riverMat.color.setHex(0x78a8cc);
-        riverMat.emissive.setHex(0x122f4a);
-        cloudSeaUpperMat.color.setHex(0xbde4ff);
         mistRibbonMat.color.setHex(0xcceeff);
         mistLowMat.color.setHex(0xe4f6ff);
         farStormMat.color.setHex(0x88c8f5);
@@ -4839,14 +5258,29 @@
         petalPoints.material.opacity = 0.78;
         whirlpoolGroup.visible = false;
       } else if (isCh3) {
-        // Chapter 3: Guixu Sea Eye — Dark Abyssal Blue + Radiant Gold
+        // Chapter 3: Guixu Sea Eye — Dark Abyssal Indigo + Radiant Gold Shanshui
         scene.background.setHex(0x050e20);
-        scene.fog.color.setHex(0x102748);
-        scene.fog.density = 0.00108;
+        scene.fog.color.setHex(0x132e52);
+        scene.fog.density = 0.00120;
         skyMat.uniforms.topColor.value.setHex(0x020612);
         skyMat.uniforms.midColor.value.setHex(0x081a38);
-        skyMat.uniforms.horizonColor.value.setHex(0x1d3f6e);
+        skyMat.uniforms.horizonColor.value.setHex(0x24497a);
         skyMat.uniforms.stormColor.value.setHex(0x040d1e);
+        applyShanshuiPalette({
+          sunGlow: 0xf2c265,
+          horizonMist: 0x264c7d,
+          cloudDeep: 0x07152b,
+          cloudMid: 0x163866,
+          cloudCrest: 0x5c85b8,
+          cloudUpperMid: 0x2c568c,
+          cloudUpperCrest: 0xd9b36c,
+          layers: [
+            { base: 0x0e2242, slope: 0x25497a, rim: 0xf0c978, mist: 0x244775 },
+            { base: 0x091933, slope: 0x1b3a66, rim: 0xd9ae5b, mist: 0x1c3c66 },
+            { base: 0x061226, slope: 0x132b4f, rim: 0x9c8b5a, mist: 0x163257 },
+            { base: 0x040c1a, slope: 0x0d203d, rim: 0x6b7c9e, mist: 0x102748 }
+          ]
+        });
         hemiLight.color.setHex(0x72a6e8);
         hemiLight.groundColor.setHex(0x2e210e);
         hemiLight.intensity = 1.45;
@@ -4859,9 +5293,6 @@
         cliffMat.color.setHex(0x283e5e);
         edgeGoldMat.color.setHex(0xffc954);
         edgeGoldMat.emissive.setHex(0xb87410);
-        riverMat.color.setHex(0x102c52);
-        riverMat.emissive.setHex(0x07152b);
-        cloudSeaUpperMat.color.setHex(0x2c568c);
         mistRibbonMat.color.setHex(0x4876ad);
         mistLowMat.color.setHex(0xd6aa54);
         farStormMat.color.setHex(0x6c96cc);
@@ -6484,9 +6915,16 @@
     }
 
     function animateWorldAtmosphere(dt, nowSec) {
-      // Sea of clouds slow billowing drift
+      // Sea of clouds slow billowing drift + shader animation
       riverTex.offset.y -= dt * (state.phase === 'race' ? 0.24 : 0.06);
       riverTex.offset.x += dt * 0.015;
+      const cloudScrollStep = dt * (state.phase === 'race' ? (0.45 + state.speed * 0.014) : 0.12);
+      riverMat.uniforms.uTime.value = nowSec;
+      riverMat.uniforms.uScrollZ.value += cloudScrollStep;
+      cloudSeaUpperMat.uniforms.uTime.value = nowSec;
+      cloudSeaUpperMat.uniforms.uScrollZ.value += cloudScrollStep * 1.25;
+      skyMat.uniforms.uTime.value = nowSec;
+      horizonMistMat.uniforms.uTime.value = nowSec;
 
       // Abyssal whirlpool / cloud vortex continuous spin
       vortexDiscOuter.rotation.z -= dt * (state.chapter === 3 ? 0.55 : 0.28);
@@ -6513,7 +6951,7 @@
       kpWingL.rotation.z = -kpFlap;
       kpWingR.rotation.z = kpFlap;
 
-      // Multi-speed far parallax UV shift + Qingqiu -> Qingyun Sect segment crossfade
+      // Multi-speed far parallax UV shift + 4-layer shanshui mountain parallax + segment crossfade
       const distProgress = state.phase === 'race' ? state.distance : nowSec * 14;
       const latShift = state.phase === 'race' ? state.playerX : 0;
       farStormTex.offset.x = (distProgress * 0.000035 + latShift * 0.00045 + nowSec * 0.0018) % 1;
@@ -6521,25 +6959,30 @@
       farIslandsTex.offset.x = (distProgress * 0.000095 + latShift * 0.0011 + nowSec * 0.0028) % 1;
       farCloudTex.offset.x = (distProgress * 0.000185 + latShift * 0.0019 + nowSec * 0.0055) % 1;
 
+      shanshuiLayers.forEach((layer) => {
+        layer.mat.uniforms.uScroll.value = distProgress * layer.cfg.scrollRate + latShift * layer.cfg.latRate;
+        layer.mat.uniforms.uTime.value = nowSec;
+      });
+
       const segBlend = state.phase === 'race' ? Math.max(0, Math.min(1, (state.distance - 950) / 500)) : 0;
-      sectStormMat.opacity = state.chapter === 1 ? segBlend * 0.88 : (state.chapter === 2 ? 0.35 : 0.45);
-      farStormMat.opacity = state.chapter === 1 ? (0.96 - segBlend * 0.36) : 0.92;
+      sectStormMat.opacity = state.chapter === 1 ? segBlend * 0.22 : (state.chapter === 2 ? 0.14 : 0.20);
+      farStormMat.opacity = state.chapter === 1 ? (0.16 - segBlend * 0.06) : 0.18;
       if (state.chapter === 2) {
-        farIslandsMat.color.setRGB(0.72, 0.88, 1.0);
+        farIslandsMat.color.setRGB(0.68, 0.86, 0.98);
       } else if (state.chapter === 3) {
-        farIslandsMat.color.setRGB(0.42 + segBlend * 0.14, 0.54 + segBlend * 0.08, 0.78);
+        farIslandsMat.color.setRGB(0.38 + segBlend * 0.14, 0.52 + segBlend * 0.08, 0.76);
       } else {
         farIslandsMat.color.setRGB(
-          0.76 - segBlend * 0.14,
-          0.83 - segBlend * 0.10,
-          0.87 + segBlend * 0.06
+          0.48 - segBlend * 0.08,
+          0.68 - segBlend * 0.06,
+          0.71 + segBlend * 0.04
         );
       }
 
       // Storm lightning flash illuminates sky, storm pillars & jagged bolts
       const flash = Math.max(0, Math.sin(nowSec * 4.7) * Math.sin(nowSec * 13.3) - 0.48) * 2.1;
-      skyMat.uniforms.lightningFlash.value = Math.min(0.85, flash);
-      const stormBoost = 1.0 + Math.min(0.45, flash * 0.55);
+      skyMat.uniforms.lightningFlash.value = Math.min(0.65, flash * 0.72);
+      const stormBoost = 1.0 + Math.min(0.35, flash * 0.45);
       if (state.chapter === 2) {
         farStormMat.color.setRGB(0.56 * stormBoost, 0.84 * stormBoost, 1.0 * stormBoost);
         boltMat.color.setHex(0x9ceeff);
@@ -6547,7 +6990,7 @@
         farStormMat.color.setRGB((0.36 + flash * 0.35) * stormBoost, (0.52 + flash * 0.28) * stormBoost, 0.86 * stormBoost);
         boltMat.color.setHex(0xffda78);
       } else {
-        farStormMat.color.setRGB(0.80 * stormBoost, 0.86 * stormBoost, 0.91 * stormBoost);
+        farStormMat.color.setRGB(0.46 * stormBoost, 0.66 * stormBoost, 0.69 * stormBoost);
         boltMat.color.setHex(0xcceeff);
       }
       stormLightning.intensity = 1.8 + flash * 7.5;
