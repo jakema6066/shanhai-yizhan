@@ -96,7 +96,7 @@
     /* Screen Overlay Base */
     .screen {
       position: fixed; inset: 0; z-index: 20;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow-y: auto; overflow-x: hidden;
       opacity: 0; pointer-events: none;
       transition: opacity 0.55s ease;
     }
@@ -242,11 +242,11 @@
       justify-content: flex-end;
       padding: 24px 20px 28px;
       background:
-        linear-gradient(180deg, rgba(3, 8, 12, 0.28) 0%, rgba(4, 10, 15, 0.64) 56%, rgba(2, 5, 9, 0.96) 100%);
+        linear-gradient(180deg, rgba(3, 8, 12, 0.02) 0%, rgba(4, 10, 15, 0.18) 52%, rgba(2, 5, 9, 0.82) 100%);
     }
     .dialogue-backdrop-art {
       position: absolute; inset: 0; z-index: 0; pointer-events: none;
-      opacity: 0.24;
+      opacity: 0.62;
       background: url('assets/world-epic.webp') center / cover no-repeat;
       -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.85) 65%, rgba(0,0,0,0.2) 100%);
       mask-image: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.85) 65%, rgba(0,0,0,0.2) 100%);
@@ -809,6 +809,18 @@
       background: rgba(214, 169, 92, 0.14);
       border: 1px solid rgba(214, 169, 92, 0.42);
       color: #f7e6bf;
+    }
+
+    @media (max-width: 680px) {
+      #screen-title { justify-content: flex-start; padding: max(18px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom)); }
+      .title-seal { margin-bottom: 8px; font-size: 10px; }
+      .game-title { font-size: 40px; letter-spacing: 6px; margin-bottom: 4px; }
+      .game-subtitle { margin-bottom: 12px; }
+      .title-lore { font-size: 12.5px; line-height: 1.7; padding: 10px 14px; margin-bottom: 14px; }
+      .chapter-select-grid { margin-bottom: 14px !important; }
+      .title-actions { margin-bottom: 12px; }
+      #screen-dialogue { padding: 12px 10px max(16px, env(safe-area-inset-bottom)); }
+      .dialogue-portrait-wrap { width: 150px; height: 205px; right: 4px; }
     }
   </style>
   <script type="importmap">
@@ -5824,7 +5836,9 @@
           dialoguePortraitImg.src = 'assets/beasts.webp';
           dialoguePortraitWrap.classList.add('beast-crop', 'visible');
         } else {
-          dialoguePortraitWrap.classList.remove('visible', 'beast-crop');
+          dialoguePortraitImg.src = 'assets/shenyi.webp';
+          dialoguePortraitWrap.classList.remove('beast-crop');
+          dialoguePortraitWrap.classList.add('visible');
         }
       }
 
@@ -5898,6 +5912,8 @@
     }
 
     dialogueBoxEl.addEventListener('click', advanceDialogue);
+    screens.dialogue.addEventListener('click', (e) => { if (e.target === screens.dialogue || e.target.classList.contains('dialogue-backdrop-art')) advanceDialogue(); });
+    document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) b.blur(); });
     document.getElementById('btn-dialogue-skip').addEventListener('click', (e) => {
       e.stopPropagation();
       sound.playClick();
@@ -5930,6 +5946,7 @@
 
     let chapterIntroTimer = null;
     function startChapter(ch = 1) {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       sound.unlock();
       sound.playBell(ch === 1 ? 392.0 : (ch === 2 ? 440.0 : 523.25), 1.1, 0.14);
       clearTimeout(chapterIntroTimer);
@@ -6338,6 +6355,8 @@
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') state.keys.boost = true;
 
       if (e.code === 'Space') {
+        e.preventDefault();
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         if (state.phase === 'hook' || state.phase === 'arrival') {
           e.preventDefault();
           advanceDialogue();

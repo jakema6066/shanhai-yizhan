@@ -1,2 +1,4 @@
 # Local Netlify folder
 .netlify
+screenshot*.png
+*.bak*
