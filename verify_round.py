@@ -9,7 +9,7 @@ async def run(p,w,h,tag):
     await pg.goto('http://127.0.0.1:8765/index.html',wait_until='domcontentloaded',timeout=60000)
     await pg.wait_for_timeout(1800)
     await pg.evaluate("document.querySelector('#btn-start').focus();document.querySelector('#btn-start').click()")
-    await pg.wait_for_timeout(4200)
+    await pg.wait_for_function("document.querySelector('#dialogue-progress').textContent.trim()==='1 / 6'",timeout=30000)
     prog=await pg.evaluate("document.querySelector('#dialogue-progress').textContent")
     for _ in range(6):
         await pg.keyboard.press('Space'); await pg.wait_for_timeout(350)
